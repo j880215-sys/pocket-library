@@ -1,6 +1,6 @@
 /* 口袋圖書館：所有紀錄都只存在這支手機的瀏覽器裡（localStorage，名稱 plib:data） */
 
-const VERSION = 'd31b761adf';
+const VERSION = '6bad6ba0e8';
 const KEY = 'plib:data';
 const GAPS = [1, 3, 7, 14, 30, 60]; // 複習間隔（天）
 
@@ -681,7 +681,7 @@ const ME = {
       <h2 style="margin-top:0">iPhone、iPad</h2><ol class="steps"><li>用 Safari 打開這個網頁。</li><li>點分享按鈕（方框加往上的箭頭）。新版 iPhone 要先點右下角的「⋯」。</li><li>往下找到「加入主畫面」，再點「加入」。</li></ol>
       <h2>Android 手機</h2>${installEvent ? '<p><button class="btn small" type="button" data-do="install">安裝到這支手機</button></p>' : '<ol class="steps"><li>用 Chrome 打開這個網頁。</li><li>點右上角的「⋮」。</li><li>選「安裝應用程式」或「加到主畫面」。</li></ol>'}
       <h2>從 LINE 打開的話</h2><p>LINE 裡面的瀏覽器不能加到桌面。請先點選單，選「用預設瀏覽器開啟」。</p>
-      <h2>小提醒</h2><p>桌面版和瀏覽器的紀錄是分開的。放到桌面以後，請固定從桌面打開。如果之前已經有筆記，可以先備份，再到桌面版還原。</p><p>第一次打開時請連上網路，等畫面出來後，之後沒有網路也能看。</p></div>`),
+      <h2>小提醒</h2><p>桌面版和瀏覽器的紀錄是分開的。放到桌面以後，請固定從桌面打開。如果之前已經有筆記，可以先備份，再到桌面版還原。</p><p>第一次從桌面打開時，請先連上網路。看到「書都存進手機了」的提示後，沒有網路也能看。</p></div>`),
   about: () => sub('關於這個 APP', `<div class="prose"><p>${DATA.books.length} 本心理勵志和商業書，每本整理成三頁：精華、重點、用起來。</p>
       <h2>重點怎麼來的</h2><p>參考書評、作者訪談和公開的介紹文章，用自己的話整理，不是原書文字，也不能代替原書。每本第三頁最下面有參考資料的連結。</p><p>書名、作者譯名和出版社以台灣常見的版本為主。同一本書可能有好幾個版本，買書前請再確認。</p>
       <h2>健康、心理和投資</h2><p>這些內容只是讀書重點，不是醫療、心理治療或投資建議。身心不舒服請找專業人員，也可以打 1925 安心專線。</p>
@@ -1203,6 +1203,8 @@ function worker() {
     w.postMessage('update');
   });
   navigator.serviceWorker.addEventListener('controllerchange', () => asked && location.reload());
+  // 第一次打開：整個書庫存好時說一聲，之後就能離線看
+  if (!navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(() => toast('書都存進手機了，沒有網路也能看。'));
   navigator.serviceWorker.register('sw.js').then((reg) => {
     if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
     reg.addEventListener('updatefound', () => {

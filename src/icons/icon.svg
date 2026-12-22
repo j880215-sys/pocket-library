@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#16302B"/>
+  <g transform="translate(256 256) scale(1.16) translate(-256 -261)">
+  <!-- 三本書 -->
+  <g>
+    <path d="M132 158a10 10 0 0 1 10-10h58a10 10 0 0 1 10 10v210h-78z" fill="#D9633F"/>
+    <path d="M132 184h78v12h-78zM132 206h78v5h-78z" fill="#FBF3E4" opacity=".85"/>
+    <path d="M217 108a10 10 0 0 1 10-10h64a10 10 0 0 1 10 10v260h-84z" fill="#8A74E8"/>
+    <path d="M239 130h40v68h-40z" fill="#FBF9F2"/>
+    <path d="M249 146h20v6h-20zM249 160h20v6h-20zM249 174h12v6h-12z" fill="#5B3FC4"/>
+    <path d="M308 178a10 10 0 0 1 10-10h52a10 10 0 0 1 10 10v190h-72z" fill="#E3B341"/>
+    <path d="M308 206h72v5h-72zM308 220h72v12h-72z" fill="#16302B" opacity=".55"/>
+  </g>
+  <!-- 書袋 -->
+  <path d="M100 262q0-10 10-10h98q8 0 13 6 14 20 35 20t35-20q5-6 13-6h98q10 0 10 10v132q0 32-32 32H132q-32 0-32-32z" fill="#0B1E1A" opacity=".35"/>
+  <path d="M94 256q0-12 12-12h100q8 0 13 7 14 21 37 21t37-21q5-7 13-7h100q12 0 12 12v134q0 34-34 34H128q-34 0-34-34z" fill="#EAF2EC"/>
+  <path d="M112 264v124q0 18 18 18h252q18 0 18-18V264" fill="none" stroke="#9DB9AB" stroke-width="5" stroke-dasharray="13 10" stroke-linecap="round"/>
+  <!-- 日期章 -->
+  <g transform="rotate(-9 256 342)" fill="none" stroke="#5B3FC4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="186" y="308" width="140" height="68" rx="9"/>
+    <path d="M226 343l19 18 41-39" stroke-width="13"/>
+  </g>
+  </g>
+</svg>

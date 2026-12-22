@@ -1,0 +1,15 @@
+{
+  "name": "pocket-library",
+  "version": "1.0.0",
+  "private": true,
+  "description": "口袋圖書館：一本書三頁重點的手機圖書館",
+  "type": "module",
+  "scripts": {
+    "check": "node build.mjs --check",
+    "font": "node font.mjs",
+    "build": "node font.mjs && node build.mjs"
+  },
+  "devDependencies": {
+    "subset-font": "^2.10.0"
+  }
+}

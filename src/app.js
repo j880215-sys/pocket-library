@@ -1,5 +1,7 @@
 /* 口袋圖書館：所有紀錄都只存在這支手機的瀏覽器裡（localStorage，名稱 plib:data） */
 
+import { sealSmall, sealBig } from './stamp.js';
+
 const VERSION = '__VERSION__';
 const KEY = 'plib:data';
 const GAPS = [1, 3, 7, 14, 30, 60]; // 複習間隔（天）
@@ -31,7 +33,7 @@ const md = (s) => {
 };
 
 /* ---------- 紀錄 ---------- */
-const blank = () => ({ v: 1, seen: {}, stamp: {}, fav: {}, note: {}, mark: {}, todo: [], card: {}, mine: [], set: { fs: 1, theme: 'auto', rate: 1 }, last: null, day: null, tip: {} });
+const blank = () => ({ v: 1, seen: {}, stamp: {}, fav: {}, note: {}, mark: {}, todo: [], card: {}, mine: [], set: { fs: 1, theme: 'auto' }, last: null, day: null, tip: {} });
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
 // 不管讀到什麼，都整理成正確的形狀，壞掉的資料不會讓 APP 打不開
@@ -40,7 +42,7 @@ function tidy(x) {
   if (!isObj(x)) return s;
   for (const k of ['seen', 'stamp', 'fav', 'note', 'mark', 'card', 'tip']) if (isObj(x[k])) s[k] = x[k];
   for (const k of ['todo', 'mine']) if (Array.isArray(x[k])) s[k] = x[k].filter(isObj);
-  if (isObj(x.set)) Object.assign(s.set, x.set);
+  if (isObj(x.set)) for (const k in s.set) if (k in x.set) s.set[k] = x.set[k];
   if (isObj(x.last)) s.last = x.last;
   if (isObj(x.day)) s.day = x.day;
   const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d);
@@ -110,7 +112,7 @@ addEventListener('storage', (e) => {
 });
 
 /* ---------- 書 ---------- */
-let DATA = { themes: [], books: [], situations: [] };
+let DATA = { themes: [], books: [], situations: [], words: { n: {}, t: {}, all: '', more: [] } };
 let BOOKS = [];
 let BY = new Map();
 function reindex() {
@@ -161,12 +163,12 @@ const ICONS = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   ribbon: '<path d="M7 3.8h10v16.4l-5-3.8-5 3.8z"/>',
   share: '<path d="M12 15V4M8 7.6 12 3.6l4 4M6 11.5v8.7h12v-8.7"/>',
-  ear: '<path d="M4.5 9.6v4.8H8l4.5 3.8V5.8L8 9.6z"/><path d="M16 9.2a4 4 0 0 1 0 5.6M18.6 6.8a7.6 7.6 0 0 1 0 10.4"/>',
-  stop: '<path d="M7 7h10v10H7z"/>',
   find: '<circle cx="11" cy="11" r="6.3"/><path d="m15.8 15.8 4.4 4.4"/>',
   x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   down: '<path d="m6 9.5 6 6 6-6"/>',
   pen: '<path d="M14.6 4.8l4.6 4.6L9.6 19H5v-4.6zM12.2 7.2l4.6 4.6"/>',
+  spark: '<path fill="currentColor" d="M12 2.5q1.3 8.2 9.5 9.5-8.2 1.3-9.5 9.5-1.3-8.2-9.5-9.5 8.2-1.3 9.5-9.5z"/>',
+  turn: '<path d="M4.6 10.4A7.8 7.8 0 0 1 19 8.2M19.4 13.6A7.8 7.8 0 0 1 5 15.8M19.4 3.8v4.6h-4.6M4.6 20.2v-4.6h4.6"/>',
   box: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>',
   today: '<path d="M12 6.6C10 5.1 7 4.6 3.4 4.9v13c3.6-.3 6.6.2 8.6 1.7 2-1.5 5-2 8.6-1.7v-13C17 4.6 14 5.1 12 6.6zM12 6.6v13"/>',
   shelf: '<path d="M4.5 5h3.7v12.5H4.5zM10.2 7.5h3.6v10h-3.6zM15.6 6.2l3-.7 2.3 11.6-3 .7zM3 20.4h18"/>',
@@ -229,6 +231,7 @@ function viewToday() {
     <p class="say">${esc(b.one)}</p>
     <p class="by">《${esc(b.t)}》${esc(b.w)}</p>
     <div class="btns"><a class="btn grow" href="#/b/${b.id}" data-book>翻開這本</a><button class="btn line" type="button" data-do="reroll">換一本</button></div>
+    ${cardStrip()}
     ${n || (last && !isRead(last.id) && last.id !== b.id) ? `<section class="sec"><h2>接著做</h2>
       ${n ? `<a class="slab" href="#/review"><span class="num">${n}</span><span><b>題要複習</b><span class="hint">想一下再看答案，記得更久</span></span></a>` : ''}
       ${last && !isRead(last.id) && last.id !== b.id ? `<a class="slab" href="#/b/${last.id}/${(S.last.p || 0) + 1}" data-book style="${skin(last)}"><span class="mini" aria-hidden="true"><span class="stk">${last.n}</span></span><span><b>${esc(last.t)}</b><span class="hint">上次看到「${PAGES[S.last.p || 0]}」</span></span></a>` : ''}
@@ -387,18 +390,181 @@ const NUM = ['', '一', '兩', '三', '四', '五'];
 
 function point(b, x, key) {
   const on = S.mark[b.id]?.includes(key);
-  return `<li class="pt${on ? ' on' : ''}" data-say><h3><span>${esc(x.t)}</span></h3>${x.d ? `<p>${esc(x.d)}</p>` : ''}${x.sub ? `<ul class="sub">${x.sub.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}<button class="pen" type="button" data-do="mark" data-id="${b.id}" data-k="${key}" aria-pressed="${!!on}" aria-label="畫線：${esc(x.t)}">${icon('pen')}</button></li>`;
+  return `<li class="pt${on ? ' on' : ''}"><h3><span>${esc(x.t)}</span></h3>${x.d ? `<p>${esc(x.d)}</p>` : ''}${x.sub ? `<ul class="sub">${x.sub.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}<button class="pen" type="button" data-do="mark" data-id="${b.id}" data-k="${key}" aria-pressed="${!!on}" aria-label="畫線：${esc(x.t)}">${icon('pen')}</button></li>`;
 }
+const STAMPER = '<span class="stamper" aria-hidden="true"><i></i></span>';
 function pocket(b, fresh) {
   const dates = S.stamp[b.id] || [];
-  const cells = Math.max(6, Math.ceil((dates.length + 1) / 3) * 3);
+  const day = dates.at(-1);
   const today = dates.includes(ymd());
-  return `<section class="pocket" id="pocket" aria-label="借閱單">
-    <div class="slip"><div class="slip-h"><span>看完日期</span><span class="${own(b).trim()}">${b.n} ${esc(b.t)}</span></div>
-      <ol class="cells">${Array.from({ length: cells }, (_, i) => `<li>${dates[i] ? `<span class="date${fresh && i === dates.length - 1 ? ' new' : ''}" style="--r:${[-5, 3, -2, 4, -4, 2][i % 6]}deg">${roc(dates[i])}</span>` : ''}</li>`).join('')}</ol></div>
+  const many = b.qa.length && `${NUM[b.qa.length] || ` ${b.qa.length} `}題`;
+  return `<section class="pocket" id="pocket" aria-label="借閱單" tabindex="-1">
+    <div class="slip${fresh ? ' hit' : ''}"><div class="slip-h"><span>看完日期</span><span class="${own(b).trim()}">${b.n} ${esc(b.t)}</span></div>
+      <div class="pad">${day ? seal(b, day, fresh ? 'new' : '') : `<span class="ghost" aria-hidden="true">${sealSmall(b.c, isAlt(b))}</span><p>看完就蓋在這裡</p>`}${fresh ? STAMPER : ''}</div>
+      ${dates.length > 1 ? `<ol class="cells" aria-label="每一次看完的日期">${dates.map((d, i) => `<li><span class="date" style="--r:${[-5, 3, -2, 4, -4, 2][i % 6]}deg">${roc(d)}</span></li>`).join('')}</ol>` : ''}</div>
     <div class="pouch">${today ? '' : `<button class="btn" type="button" data-do="stamp" data-id="${b.id}">${dates.length ? '又看完一次，再蓋章' : '看完了，蓋章'}</button>`}
-      <p>${today ? `今天蓋好章了。${b.qa.length ? `這本的${NUM[b.qa.length] || ` ${b.qa.length} `}題會排進複習，明天先問你一次。` : ''}` : b.qa.length ? `蓋章後，上面${NUM[b.qa.length] || ` ${b.qa.length} `}題明天會問你一次。記得的話，之後隔 3、7、14、30、60 天再問。` : '蓋章後，書庫的貼紙會變成紫色。'}</p></div></section>`;
+      <p>${today ? `今天蓋好章了。${many ? `這本的${many}會排進複習，明天先問你一次。` : ''}` : many ? `蓋章後，上面${many}明天會問你一次。記得的話，之後隔 3、7、14、30、60 天再問。` : '蓋章後，集點卡會多一格。'}</p>
+      ${dates.length ? `<div class="pouch-b"><a href="#/me/card">看集點卡</a>${today ? `<button type="button" data-do="unstamp" data-id="${b.id}">蓋錯了，拿掉今天的章</button>` : ''}</div>` : ''}</div></section>`;
 }
+
+/* ---------- 集點卡 ---------- */
+const CARD = 10; // 一張卡幾格
+// 蓋章的顏色、歪的角度、油墨斑駁的位置：由書的代號決定，同一本永遠一樣
+const inked = (b) => {
+  let h = 5;
+  for (const c of b.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `--k:var(--k${b.c});--r:${(h % 15) - 7}deg;--mx:${h % 211}px;--my:${(h >> 6) % 197}px`;
+};
+const isAlt = (b) => /^[A-Z]\d*[02468]$/.test(b.n); // 同主題的書，單號和雙號用不同款
+const seal = (b, day, cls = '') =>
+  `<span class="inked ${cls}" style="${inked(b)}" role="img" aria-label="${roc(day)} 看完的章">${sealBig({ c: b.c, alt: isAlt(b), theme: themeOf(b.c).n, day: roc(day), code: b.n })}</span>`;
+
+// 看完的書，照第一次蓋章的日期排
+const collected = () =>
+  Object.entries(S.stamp)
+    .filter(([id]) => BY.has(id))
+    .map(([id, d]) => ({ b: BY.get(id), d: d[0] }))
+    .sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+
+// 會翻面的格子。自己加過書的話，「全部看完」不一定落在最後一格，就不標
+const isGoal = (n) => !!DATA.words.n[n] || n % CARD === 0 || (n === BOOKS.length && !S.mine.length);
+const nextGoal = (n) => {
+  for (let k = n + 1; k <= BOOKS.length; k++) if (isGoal(k)) return k;
+  return 0;
+};
+// 已經到達的里程碑，照時間排。都是從蓋章紀錄算出來的，復原或還原備份都不會錯
+function reached(list = collected()) {
+  const out = [];
+  list.forEach((x, i) => isGoal(i + 1) && (DATA.words.n[i + 1] || (i + 1) % CARD === 0) && out.push({ k: `n${i + 1}`, n: i + 1, i }));
+  const whole = (c) => {
+    const all = DATA.books.filter((b) => !c || b.c === c).length;
+    const got = list.map((x, i) => [x, i]).filter(([x]) => !x.b.own && (!c || x.b.c === c));
+    return all && got.length === all ? { n: all, i: got.at(-1)[1] } : null;
+  };
+  for (const t of DATA.themes) {
+    const w = whole(t.c);
+    if (w) out.push({ k: `t${t.c}`, t, ...w });
+  }
+  const w = whole('');
+  if (w) out.push({ k: 'all', ...w });
+  return out.sort((x, y) => x.i - y.i);
+}
+const inWords = (d, ref) => `${d.slice(0, 4) === ref.slice(0, 4) ? '' : `${d.slice(0, 4) - 1911} 年 `}${md(d)}`;
+function words(m, list) {
+  const w = DATA.words;
+  const raw = (m.t ? w.t[m.t.c] : m.k === 'all' ? w.all : w.n[m.n] || w.more[(m.n / CARD) % w.more.length]) || '';
+  const [first, now] = [list[0], list[m.i]];
+  const put = {
+    第一本: first.b.t, 第一天: inWords(first.d, now.d), 這本: now.b.t, 本數: m.n,
+    天數: Math.round((new Date(`${now.d}T12:00:00`) - new Date(`${first.d}T12:00:00`)) / 864e5) + 1,
+  };
+  const [head, ...rest] = raw.replace(/\{([^}]+)\}/g, (_, k) => put[k] ?? '').split('\n');
+  return { head, rest };
+}
+const goalName = (m) => (m.t ? `看完「${m.t.n}」` : m.k === 'all' ? '看完整座書庫' : m.n % CARD ? `第 ${m.n} 本` : `集滿第 ${m.n / CARD} 張`);
+
+const slots = (cells) => `<ol class="slots">${cells.map((x) => `<li>${x}</li>`).join('')}</ol>`;
+function cardFace(k, list, { still = false, fresh = 0 } = {}) {
+  const from = k * CARD;
+  const size = Math.min(CARD, BOOKS.length - from);
+  const mine = list.slice(from, from + size);
+  const left = size - mine.length;
+  const body = Array.from({ length: size }, (_, i) => {
+    const n = from + i + 1;
+    const x = mine[i];
+    if (!x) return `<span class="slot empty${isGoal(n) ? ' goal' : ''}${i === mine.length ? ' now' : ''}">${isGoal(n) ? icon('spark') : ''}<span>${n}</span></span>`;
+    const look = `class="slot inked${fresh === n ? ' fresh' : ''}" style="${inked(x.b)}"`;
+    const name = `第 ${n} 格，《${esc(x.b.t)}》，${roc(x.d)} 看完`;
+    return still ? `<span ${look} role="img" aria-label="${name}">${sealSmall(x.b.c, isAlt(x.b))}</span>` : `<button type="button" ${look} data-do="peek" data-id="${x.b.id}" aria-label="${name}">${sealSmall(x.b.c, isAlt(x.b))}</button>`;
+  });
+  return `<div class="pcard"><div class="pc-h"><b>口袋圖書館集點卡</b><span>第 ${k + 1} 張</span></div>${slots(body)}<p class="pc-f">${left ? (mine.length ? `再 ${left} 本集滿` : '看完一本，蓋一格') : `${roc(mine[0].d)} 到 ${roc(mine.at(-1).d)}`}</p></div>`;
+}
+const sheetFace = (title, foot, body) => `<div class="pcard"><div class="pc-h"><b>口袋圖書館集點卡</b><span>${title}</span></div>${body}<p class="pc-f">${foot}</p></div>`;
+function frontOf(m, list, opts) {
+  if (m.t) return sheetFace(esc(m.t.n), `${m.n} 本都看完了`, `<div class="pad">${seal({ id: `theme-${m.t.c}`, c: m.t.c, n: `${m.n}/${m.n}` }, list[m.i].d, opts?.fresh ? 'fresh' : '')}</div>`);
+  if (m.k === 'all') return sheetFace('整座書庫', `${m.n} 本都看完了`, slots(DATA.themes.map((t) => `<span class="slot inked" style="${inked({ id: `theme-${t.c}`, c: t.c })}" role="img" aria-label="${esc(t.n)}">${sealSmall(t.c)}</span>`)));
+  return cardFace(Math.floor((m.n - 1) / CARD), list.slice(0, Math.ceil(m.n / CARD) * CARD), { ...opts, fresh: opts?.fresh ? m.n : 0 });
+}
+function rearOf(m, list) {
+  const { head, rest } = words(m, list);
+  const x = list[m.i];
+  return `<div class="rear"><span class="rear-s" aria-hidden="true">${sealSmall(x.b.c)}</span><h2>${esc(head)}</h2>${rest.map((p) => `<p>${esc(p)}</p>`).join('')}<p class="rear-f"><span>${goalName(m)}</span><span>${roc(x.d)}</span></p></div>`;
+}
+const mini = (list, k) => `<span class="mcard" aria-hidden="true">${Array.from({ length: CARD }, (_, i) => { const x = list[k * CARD + i]; return `<i${x ? ` style="background:var(--k${x.b.c})"` : ''}></i>`; }).join('')}</span>`;
+const nowCard = (list) => Math.min(Math.floor(list.length / CARD), Math.ceil(BOOKS.length / CARD) - 1);
+const nextLine = (n) => {
+  const g = nextGoal(n);
+  const left = BOOKS.length - n;
+  return !n ? '看完一本書，蓋下第一個章' : g ? `再 ${g - n} 本，翻面看一段話` : left ? `再 ${left} 本，全部看完` : '每一本都看完了';
+};
+const nextUp = (n) => {
+  const g = nextGoal(n);
+  return !g ? `${nextLine(n)}。` : g % CARD ? `再 ${g - n} 本，卡片會翻面，出現一段給自己的話。` : '集滿的時候，卡片會翻面，出現一段給自己的話。';
+};
+function cardStrip() {
+  const list = collected();
+  const k = nowCard(list);
+  return `<a class="slab strip" href="#/me/card">${mini(list, k)}<span><b>集點卡第 ${k + 1} 張</b><span class="hint">${nextLine(list.length)}</span></span></a>`;
+}
+function viewCard() {
+  const list = collected();
+  const n = list.length;
+  const goals = reached(list).reverse();
+  const count = (c) => list.filter((x) => !x.b.own && x.b.c === c).length;
+  return `${cardFace(nowCard(list), list)}
+    <p class="hint under">${n ? `已經看完 ${n} 本。${nextUp(n)}` : '看完一本書，在第三頁最下面蓋章，就會蓋到這張卡上。蓋到有星星的格子，卡片會翻面，出現一段給自己的話。'}</p>
+    <section class="sec"><h2>主題章</h2><p class="hint">每看完一本，章就多上一點墨。整個主題看完，也會有一段話。</p><div class="themes">${DATA.themes.map((t) => {
+      const all = DATA.books.filter((b) => b.c === t.c).length;
+      const got = count(t.c);
+      return `<a href="#/shelf" data-do="theme" data-c="${t.c}"><span class="fillup" style="--k:var(--k${t.c});--p:${Math.round((got / all) * 100)}%" aria-hidden="true"><span>${sealSmall(t.c)}</span><span>${sealSmall(t.c)}</span></span><span><b>${esc(t.n)}</b><span class="hint">${got === all ? '集滿了' : `${got} / ${all}`}</span></span></a>`;
+    }).join('')}</div></section>
+    ${goals.length ? `<section class="sec"><h2>給自己的話</h2>${goals.map((m) => {
+      if (!m.t && m.k !== 'all' && m.n % CARD === 0) return `<div class="kept"><div class="turn"><div class="face">${frontOf(m, list)}</div><div class="face" inert>${rearOf(m, list)}</div></div><button class="btn line small" type="button" data-do="turn">${icon('turn')}<span>翻面看那段話</span></button></div>`;
+      const { head, rest } = words(m, list);
+      return `<div class="memo" style="--k:var(--k${list[m.i].b.c})"><h3>${esc(head)}</h3>${rest.map((p) => `<p>${esc(p)}</p>`).join('')}<p class="hint">${goalName(m)}，${roc(list[m.i].d)}</p></div>`;
+    }).join('')}</section>` : ''}`;
+}
+// 到達里程碑：先看到卡片蓋滿，再自己翻到背面
+function cheer(goals, after) {
+  const [m, ...more] = goals;
+  if (!m) return after?.();
+  const list = collected();
+  if (!reached(list).some((x) => x.k === m.k)) return after?.(); // 慶祝之前就把章拿掉了
+  openBox(`<div class="stage cheer">${confetti()}<div class="turn"><div class="face">${frontOf(m, list, { still: true, fresh: true })}</div><div class="face" inert>${rearOf(m, list)}</div></div>
+    <div class="btns"><button class="btn grow" type="button" data-do="closebox" autofocus>收下</button>${more.length ? '' : '<a class="btn line" href="#/me/card">看集點卡</a>'}</div></div>`, goalName(m), () => cheer(more, after));
+  const card = $('.turn', dlg);
+  setTimeout(() => card.isConnected && flip(card, true), reduce.matches ? 0 : 1500);
+}
+const confetti = () => `<span class="bits" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => {
+  const a = (i / 22) * Math.PI * 2 + (i % 3) * 0.3;
+  const d = 150 + ((i * 53) % 90);
+  return `<i style="--x:${Math.round(Math.cos(a) * d)}px;--y:${Math.round(Math.sin(a) * d * 1.15)}px;--t:${(i * 67) % 360}deg;--k:${['#FFD25E', '#7FE0B0', '#FF8F6B', '#B9A8FF', '#7CC7FF'][i % 5]}"></i>`;
+}).join('')}</span>`;
+function flip(el, on = !el.classList.contains('over')) {
+  el.classList.toggle('over', on);
+  const [a, b] = el.children;
+  a.inert = on;
+  b.inert = !on;
+  return on;
+}
+
+/* 蓋在畫面上面的小視窗 */
+const dlg = $('#box');
+let afterBox = null;
+function openBox(html, name, after) {
+  dlg.innerHTML = html;
+  dlg.setAttribute('aria-label', name);
+  afterBox = after || null;
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
+}
+dlg.addEventListener('close', () => {
+  const f = afterBox;
+  afterBox = null;
+  dlg.innerHTML = '';
+  f?.();
+});
+dlg.addEventListener('click', (e) => (e.target === dlg || e.target.classList.contains('stage')) && dlg.close());
 
 function viewReader({ b: id, c: pg }) {
   const b = BY.get(id);
@@ -409,9 +575,9 @@ function viewReader({ b: id, c: pg }) {
   const info = [b.p && `出版社：${esc(b.p)}`, b.o && `原文書名：${esc(b.o)}`].filter(Boolean).join('<br>');
   const p1 = `<header class="band" style="--f:${f}rem"><div class="wrap"><span class="stk">${b.n}</span><h1 class="${own(b).trim()}">${esc(b.t)}</h1>${b.s ? `<p class="band-s">${esc(b.s)}</p>` : ''}<p class="band-w">${esc(b.w)}${info ? `<br>${info}` : ''}</p></div></header>
     <div class="wrap">
-      ${b.one ? `<p class="say${own(b)}" data-say>${esc(b.one)}</p>` : ''}
-      ${b.y ? `<h2>這本在談什麼</h2><p data-say>${esc(b.y)}</p>` : ''}
-      ${b.f ? `<h2>適合誰看</h2><p data-say>${esc(b.f)}</p>` : ''}
+      ${b.one ? `<p class="say${own(b)}">${esc(b.one)}</p>` : ''}
+      ${b.y ? `<h2>這本在談什麼</h2><p>${esc(b.y)}</p>` : ''}
+      ${b.f ? `<h2>適合誰看</h2><p>${esc(b.f)}</p>` : ''}
       ${top.length ? `<h2>先記住這${NUM[top.length] || '些'}件事</h2><ul class="pts">${top.map((x, i) => point(b, x, b.top.length ? `t${i}` : `p${i}`)).join('')}</ul>` : ''}
       ${b.pts.length ? `<button class="btn next" type="button" data-do="page" data-p="1">看全部 ${b.pts.length} 個重點</button>` : ''}
     </div>`;
@@ -420,9 +586,9 @@ function viewReader({ b: id, c: pg }) {
   const p3 = `<div class="wrap" style="padding-top:22px">
       ${b.act.length ? `<h2>馬上可以做</h2>${b.act.map((x, i) => {
         const on = S.todo.some((t) => t.b === b.id && t.i === i && !t.done);
-        return `<div class="act"><div data-say><h3>${esc(x.t)}</h3>${x.d ? `<p>${esc(x.d)}</p>` : ''}</div><button class="btn line small" type="button" data-do="try" data-id="${b.id}" data-i="${i}" aria-pressed="${on}" aria-label="${on ? '取消' : '我要試'}：${esc(x.t)}">${on ? '在試了' : '我要試'}</button></div>`;
+        return `<div class="act"><div><h3>${esc(x.t)}</h3>${x.d ? `<p>${esc(x.d)}</p>` : ''}</div><button class="btn line small" type="button" data-do="try" data-id="${b.id}" data-i="${i}" aria-pressed="${on}" aria-label="${on ? '取消' : '我要試'}：${esc(x.t)}">${on ? '在試了' : '我要試'}</button></div>`;
       }).join('')}` : ''}
-      ${b.note ? `<div class="note" data-say><h2>看的時候留意</h2><p>${esc(b.note)}</p></div>` : ''}
+      ${b.note ? `<div class="note"><h2>看的時候留意</h2><p>${esc(b.note)}</p></div>` : ''}
       <h2 style="margin-top:30px"><label for="mynote">我會用在</label></h2>
       <textarea id="mynote" data-note="${b.id}" rows="3" placeholder="這本書讓我想到……，我打算……">${esc(S.note[b.id]?.t)}</textarea><p class="saved" id="saved" aria-live="polite"></p>
       ${b.qa.length ? `<h2>考考自己</h2><p class="hint">先在心裡回答，再點開看。</p>${b.qa.map((x) => `<details class="qa"><summary>${esc(x.q)}${icon('down')}</summary><p>${esc(x.a) || '（沒有寫答案）'}</p></details>`).join('')}` : ''}
@@ -434,7 +600,7 @@ function viewReader({ b: id, c: pg }) {
   return `<section class="reader" style="${skin(b)}" data-id="${b.id}">
     <div class="rbar"><button class="ic" type="button" data-do="back" aria-label="回上一頁">${icon('back')}</button><p class="${own(b).trim()}" aria-hidden="true">${esc(b.t)}</p><button class="ic" type="button" data-do="share" data-id="${b.id}" aria-label="分享這本書">${icon('share')}</button><button class="ic" type="button" data-do="fav" data-id="${b.id}" aria-pressed="${isFav(b.id)}" aria-label="收藏">${icon('ribbon')}</button></div>
     <div class="pages">${[p1, p2, p3].map((h, i) => `<article class="page" aria-label="${PAGES[i]}" tabindex="-1">${h}</article>`).join('')}</div>
-    <nav class="rtabs" aria-label="三頁重點">${PAGES.map((n, i) => `<button type="button" data-do="page" data-p="${i}" aria-current="${i === +(pg || 1) - 1}">${n}</button>`).join('')}${'speechSynthesis' in window ? `<button class="ear" type="button" data-do="say" aria-pressed="false">${icon('ear')}<span>朗讀</span></button>` : ''}</nav>
+    <nav class="rtabs" aria-label="三頁重點">${PAGES.map((n, i) => `<button type="button" data-do="page" data-p="${i}" aria-current="${i === +(pg || 1) - 1}">${n}</button>`).join('')}</nav>
   </section>`;
 }
 
@@ -471,7 +637,7 @@ function startReader({ b: id, c: pg }) {
   pages.scrollLeft = first * pages.clientWidth;
   sync();
   if (hit) {
-    const at = $$('h3, .say, p[data-say], .note p, summary', kids[first]).find((x) => x.textContent === hit);
+    const at = $$('h3, p, summary', kids[first]).find((x) => x.textContent === hit);
     const box = at?.closest('.pt, .act, .note, .qa') || at;
     if (box) {
       box.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -498,87 +664,6 @@ function toPage(i) {
     me.sync();
   }, 650);
 }
-
-/* ---------- 朗讀 ---------- */
-const Say = {
-  on: false, run: 0, lock: null,
-  voice() {
-    const vs = speechSynthesis.getVoices();
-    const tw = vs.filter((v) => /^(zh|cmn)[-_](hant[-_])?tw/i.test(v.lang));
-    return tw.find((v) => /premium|enhanced|natural|增強|高品質/i.test(v.name)) || tw[0] || vs.find((v) => /^(zh|cmn)/i.test(v.lang)) || null;
-  },
-  clean: (s) => s.replace(/→/g, '，然後，').replace(/／/g, '或').replace(/＋/g, '加').replace(/×/g, '乘以').replace(/＝/g, '等於').replace(/～/g, '到').replace(/[「」『』《》]/g, '').replace(/\n+/g, '。').replace(/([，。！？；：])。/g, '$1'),
-  bits(s) {
-    const out = [];
-    for (const x of s.match(/[^。！？；]+[。！？；]*/g) || []) {
-      if (out.length && out.at(-1).length + x.length < 70) out[out.length - 1] += x;
-      else if (x.trim()) out.push(x);
-    }
-    return out;
-  },
-  start() {
-    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
-    this.on = true;
-    const run = ++this.run;
-    this.ui();
-    navigator.wakeLock?.request('screen').then((l) => (this.on && run === this.run ? (this.lock = l) : l.release())).catch(() => {});
-    const blocks = $$('[data-say]', R.kids[R.p]);
-    // 從畫面上看得到的那一段開始
-    const y = R.pages.getBoundingClientRect().top;
-    let i = blocks.findIndex((b) => b.getBoundingClientRect().bottom > y + 60);
-    if (i < 0) i = 0;
-    this.block(R.p, i, run);
-  },
-  block(p, i, run) {
-    if (run !== this.run || !R) return;
-    const list = $$('[data-say]', R.kids[p]);
-    $$('.reading-now').forEach((x) => x.classList.remove('reading-now'));
-    if (i >= list.length) {
-      if (p >= 2) return this.stop();
-      toPage(p + 1);
-      return setTimeout(() => this.block(p + 1, 0, run), 700);
-    }
-    const el = list[i];
-    el.classList.add('reading-now');
-    el.scrollIntoView({ block: 'center', behavior: reduce.matches ? 'instant' : 'smooth' });
-    const bits = this.bits(this.clean(el.innerText));
-    const speak = (k) => {
-      if (run !== this.run) return;
-      if (k >= bits.length) return this.block(p, i + 1, run);
-      const u = new SpeechSynthesisUtterance(bits[k]);
-      const v = this.voice();
-      if (v) u.voice = v;
-      u.lang = v?.lang.replace('_', '-') || 'zh-TW';
-      u.rate = +S.set.rate || 1;
-      u.onend = () => speak(k + 1);
-      u.onerror = (e) => {
-        if (run !== this.run || e.error === 'canceled' || e.error === 'interrupted') return;
-        this.stop();
-        toast('這支手機現在沒辦法朗讀。請到手機設定確認有裝中文語音。');
-      };
-      this.u = u; // 留著參照，避免有些瀏覽器講到一半就停
-      speechSynthesis.speak(u);
-    };
-    speak(0);
-  },
-  stop() {
-    if (!this.on) return;
-    this.on = false;
-    this.run++;
-    speechSynthesis.cancel();
-    this.lock?.release().catch(() => {});
-    this.lock = null;
-    $$('.reading-now').forEach((x) => x.classList.remove('reading-now'));
-    this.ui();
-  },
-  ui() {
-    const b = $('.ear');
-    if (!b) return;
-    b.setAttribute('aria-pressed', this.on);
-    b.innerHTML = this.on ? `${icon('stop')}<span>停止</span>` : `${icon('ear')}<span>朗讀</span>`;
-  },
-};
-if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
 /* ---------- 複習 ---------- */
 let Q = null;
@@ -615,31 +700,31 @@ const COUNTS = () => ({
 });
 const seg = (k, opts) => `<div class="seg" role="group">${opts.map(([v, n]) => `<button type="button" data-do="set" data-k="${k}" data-v="${v}" aria-pressed="${String(S.set[k]) === String(v)}">${n}</button>`).join('')}</div>`;
 const sub = (title, body) => `<div class="wrap"><button class="back" type="button" data-do="back">${icon('back')}我的</button><header class="top"><h1>${title}</h1></header>${body}</div>`;
-const logRows = (max) =>
+const logRows = () =>
   Object.entries(S.stamp)
     .filter(([id]) => BY.has(id))
     .sort((a, b) => (b[1].at(-1) > a[1].at(-1) ? 1 : -1))
-    .slice(0, max)
-    .map(([id, d], i) => `<li><a class="${own(BY.get(id)).trim()}" href="#/b/${id}" data-book>${esc(BY.get(id).t)}</a><span class="date" style="--r:${[-4, 3, -2, 5, -5, 2][i % 6]}deg">${roc(d.at(-1))}</span></li>`)
+    .map(([id, d], i) => `<li><span class="slot inked" style="${inked(BY.get(id))}" aria-hidden="true">${sealSmall(BY.get(id).c, isAlt(BY.get(id)))}</span><a class="${own(BY.get(id)).trim()}" href="#/b/${id}" data-book>${esc(BY.get(id).t)}</a><span class="date" style="--r:${[-4, 3, -2, 5, -5, 2][i % 6]}deg">${roc(d.at(-1))}</span></li>`)
     .join('');
 
 const ME = {
   '': () => {
     const n = Object.keys(S.stamp).filter((id) => BY.has(id)).length;
     const c = COUNTS();
-    return `<div class="wrap"><header class="top"><h1>我的</h1><p>蓋章 ${n} 本，還有 ${BOOKS.length - n} 本</p></header>
-      <ul class="log">${n ? logRows(5) : '<li><p>借閱單還是空的。看完一本書，到第三頁最下面蓋章，日期就會出現在這裡。</p></li>'}</ul>
-      ${n > 5 ? `<div class="btns"><a class="btn line small" href="#/me/log">看全部 ${n} 本</a></div>` : ''}
+    const list = collected();
+    return `<div class="wrap"><header class="top"><h1>我的</h1><p>看完 ${n} 本，還有 ${BOOKS.length - n} 本</p></header>
+      ${cardFace(nowCard(list), list)}
+      <div class="btns"><a class="btn line small grow" href="#/me/card">${n ? '看全部的卡和給自己的話' : '集點卡怎麼玩'}</a></div>
       ${canSave ? '' : '<div class="note"><p>這個瀏覽器不能存紀錄，關掉後筆記和蓋章會消失。請改用一般模式，或放到手機桌面使用。</p></div>'}
-      <section class="sec"><h2>我留下的東西</h2><nav class="menu"><a href="#/me/note">寫過的筆記<span>${c.note}</span></a><a href="#/me/mark">畫線的重點<span>${c.mark}</span></a><a href="#/me/fav">收藏的書<span>${c.fav}</span></a><a href="#/me/todo">想試的事<span>${c.todo}</span></a></nav></section>
+      <section class="sec"><h2>我留下的東西</h2><nav class="menu"><a href="#/me/log">看完的書<span>${n}</span></a><a href="#/me/note">寫過的筆記<span>${c.note}</span></a><a href="#/me/mark">畫線的重點<span>${c.mark}</span></a><a href="#/me/fav">收藏的書<span>${c.fav}</span></a><a href="#/me/todo">想試的事<span>${c.todo}</span></a></nav></section>
       <section class="sec"><h2>加一本自己的書</h2><p class="hint">把讀書小卡或整理好的重點貼進來，就會變成書庫裡的一本。</p><div class="btns"><a class="btn small" href="#/me/add">加一本書</a></div></section>
       <section class="sec"><h2>看書的設定</h2>
         <div class="opt"><p>字的大小</p>${seg('fs', [[0.94, '小'], [1, '標準'], [1.15, '大'], [1.32, '特大']])}</div>
-        <div class="opt"><p>畫面</p>${seg('theme', [['auto', '跟著手機'], ['light', '淺色'], ['dark', '深色']])}</div>
-        <div class="opt"><p>朗讀速度</p>${seg('rate', [[0.85, '慢'], [1, '一般'], [1.25, '快'], [1.5, '更快']])}</div></section>
+        <div class="opt"><p>畫面</p>${seg('theme', [['auto', '跟著手機'], ['light', '淺色'], ['dark', '深色']])}</div></section>
       <section class="sec"><h2>其他</h2><nav class="menu"><a href="#/me/backup">備份和還原</a><a href="#/me/help">放到手機桌面</a><a href="#/me/about">關於這個 APP</a></nav></section></div>`;
   },
-  log: () => sub('借閱單', `<ul class="log">${logRows(999) || '<li><p>還沒有蓋章。</p></li>'}</ul>`),
+  card: () => sub('集點卡', viewCard()),
+  log: () => sub('看完的書', `<ul class="log">${logRows() || '<li><p>還沒有看完的書。看到第三頁最下面，就可以蓋章。</p></li>'}</ul>`),
   note: () => {
     const list = Object.entries(S.note).filter(([id]) => BY.has(id)).sort((a, b) => b[1].at - a[1].at);
     return sub('寫過的筆記', list.length ? list.map(([id, n]) => `<div class="quote"><p>${esc(n.t)}</p><a href="#/b/${id}/3">《${esc(BY.get(id).t)}》</a></div>`).join('') : '<p class="hint">還沒有筆記。每本書的第三頁都有「我會用在」，寫了就會自動存下來。</p>');
@@ -681,7 +766,8 @@ const ME = {
       <h2 style="margin-top:0">iPhone、iPad</h2><ol class="steps"><li>用 Safari 打開這個網頁。</li><li>點分享按鈕（方框加往上的箭頭）。新版 iPhone 要先點右下角的「⋯」。</li><li>往下找到「加入主畫面」，再點「加入」。</li></ol>
       <h2>Android 手機</h2>${installEvent ? '<p><button class="btn small" type="button" data-do="install">安裝到這支手機</button></p>' : '<ol class="steps"><li>用 Chrome 打開這個網頁。</li><li>點右上角的「⋮」。</li><li>選「安裝應用程式」或「加到主畫面」。</li></ol>'}
       <h2>從 LINE 打開的話</h2><p>LINE 裡面的瀏覽器不能加到桌面。請先點選單，選「用預設瀏覽器開啟」。</p>
-      <h2>小提醒</h2><p>桌面版和瀏覽器的紀錄是分開的。放到桌面以後，請固定從桌面打開。如果之前已經有筆記，可以先備份，再到桌面版還原。</p><p>第一次從桌面打開時，請先連上網路。看到「書都存進手機了」的提示後，沒有網路也能看。</p></div>`),
+      <h2>小提醒</h2><p>桌面版和瀏覽器的紀錄是分開的。放到桌面以後，請固定從桌面打開。如果之前已經有筆記，可以先備份，再到桌面版還原。</p><p>第一次從桌面打開時，請先連上網路。看到「書都存進手機了」的提示後，沒有網路也能看。</p>
+      <h2>桌面的圖示還是舊的</h2><p>Android 通常過幾天會自己換。iPhone 加到桌面後圖示就固定了，要重新加一次：</p><ol class="steps"><li>從桌面打開舊的，到「備份和還原」存一份備份檔。</li><li>用 Safari 打開這個網頁，重新「加入主畫面」。</li><li>打開新的，到「備份和還原」選剛剛的備份檔。</li><li>確認章和筆記都在，再刪掉舊的。備份檔先留著。</li></ol></div>`),
   about: () => sub('關於這個 APP', `<div class="prose"><p>${DATA.books.length} 本心理勵志和商業書，每本整理成三頁：精華、重點、用起來。</p>
       <h2>重點怎麼來的</h2><p>參考書評、作者訪談和公開的介紹文章，用自己的話整理，不是原書文字，也不能代替原書。每本第三頁最下面有參考資料的連結。</p><p>書名、作者譯名和出版社以台灣常見的版本為主。同一本書可能有好幾個版本，買書前請再確認。</p>
       <h2>健康、心理和投資</h2><p>這些內容只是讀書重點，不是醫療、心理治療或投資建議。身心不舒服請找專業人員，也可以打 1925 安心專線。</p>
@@ -793,7 +879,10 @@ let cur = null;
 let opener = null;
 
 function render() {
-  Say.on && Say.stop();
+  if (dlg.open) {
+    afterBox = null;
+    dlg.close();
+  }
   R?.ro?.disconnect();
   R = null;
   const r = route();
@@ -875,6 +964,17 @@ async function copy(text, ok) {
     toast('沒辦法複製，請長按文字自己選取。');
   }
 }
+// 拿掉今天的章。before 是蓋章之前的複習進度
+function unstamp(id, before) {
+  const t = ymd();
+  S.stamp[id] = (S.stamp[id] || []).filter((d) => d !== t);
+  if (!S.stamp[id].length) delete S.stamp[id];
+  if (before) S.card = before;
+  else if (!S.stamp[id]) for (const k of Object.keys(S.card)) if (k.startsWith(`${id}#`)) delete S.card[k];
+  save();
+  if (R?.id === id) $('#pocket').outerHTML = pocket(BY.get(id));
+  else render();
+}
 const DO = {
   toast() {
     $('#toast').classList.remove('show');
@@ -920,7 +1020,6 @@ const DO = {
     refreshHits();
   },
   page: (el) => toPage(+el.dataset.p),
-  say: () => (Say.on ? Say.stop() : Say.start()),
   fav(el) {
     const { id } = el.dataset;
     const on = !isFav(id);
@@ -969,22 +1068,37 @@ const DO = {
     const { id } = el.dataset;
     const b = BY.get(id);
     const t = ymd();
-    const before = structuredClone(S.card);
+    const card = structuredClone(S.card);
+    const had = new Set(reached().map((m) => m.k));
     if (!(S.stamp[id] ||= []).includes(t)) S.stamp[id].push(t);
     b.qa.forEach((_, i) => (S.card[`${id}#${i}`] ||= { x: 0, due: plus(t, 1) }));
     save();
-    navigator.vibrate?.(25);
-    $('#pocket').outerHTML = pocket(b, true);
     navigator.storage?.persist?.().catch(() => {});
-    toast('蓋好章了', '復原', () => {
-      S.stamp[id] = (S.stamp[id] || []).filter((d) => d !== t);
-      if (!S.stamp[id].length) delete S.stamp[id];
-      S.card = before;
-      save();
-      if (R?.id === id) $('#pocket').outerHTML = pocket(b);
-      else render();
-    });
+    $('#pocket').outerHTML = pocket(b, true);
+    $('#pocket').focus({ preventScroll: true });
+    const slow = !reduce.matches;
+    $('#pocket .pad').scrollIntoView({ block: 'center', behavior: slow ? 'smooth' : 'instant' });
+    setTimeout(() => navigator.vibrate?.(30), slow ? 420 : 0);
+    const tell = () => S.stamp[id]?.includes(t) && toast('蓋好章了', '復原', () => unstamp(id, card));
+    const got = reached().filter((m) => !had.has(m.k));
+    if (got.length) setTimeout(() => cheer(got, tell), slow ? 1700 : 300);
+    else tell();
   },
+  unstamp(el) {
+    unstamp(el.dataset.id);
+    toast('拿掉了');
+  },
+  peek(el) {
+    const b = BY.get(el.dataset.id);
+    const d = S.stamp[b.id];
+    openBox(`<div class="stage"><div class="peek">${seal(b, d[0])}<h2 class="${own(b).trim()}">${esc(b.t)}</h2><p>${esc(b.w)}</p>${d.length > 1 ? `<p>看過 ${d.length} 次，最近是 ${roc(d.at(-1))}</p>` : ''}</div>
+      <div class="btns"><a class="btn grow" href="#/b/${b.id}">翻開這本</a><button class="btn line" type="button" data-do="closebox" autofocus>關掉</button></div></div>`, b.t);
+  },
+  turn(el) {
+    const on = flip(el.previousElementSibling);
+    $('span', el).textContent = on ? '翻回正面' : '翻面看那段話';
+  },
+  closebox: () => dlg.close(),
   async share(el) {
     const b = BY.get(el.dataset.id);
     const url = b.own ? '' : `${location.origin}${location.pathname}#/b/${b.id}`;
@@ -1186,6 +1300,7 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('submit', (e) => e.preventDefault());
 document.addEventListener('keydown', (e) => {
+  if (dlg.open) return; // 小視窗開著的時候，按鍵只給小視窗用
   if (e.target.matches('input, textarea')) {
     if (e.key === 'Enter' && e.target.id === 'q') e.target.blur();
     return;
@@ -1228,7 +1343,7 @@ async function boot() {
   try {
     const r = await fetch('books.json');
     if (!r.ok) throw 0;
-    DATA = await r.json();
+    DATA = { ...DATA, ...(await r.json()) };
   } catch {
     view.innerHTML = '<div class="boot"><p>書還沒載入。請確認網路，再試一次。</p><p style="padding-top:14px"><button class="btn" type="button" id="again">再試一次</button></p></div>';
     $('#again').onclick = () => location.reload();

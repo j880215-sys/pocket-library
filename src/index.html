@@ -14,15 +14,17 @@
 <meta name="apple-mobile-web-app-title" content="口袋圖書館">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="icon" href="icons/icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-180.png?v=2">
 <link rel="preload" href="fonts/serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
+<link rel="modulepreload" href="stamp.js">
 <script src="boot.js"></script>
 </head>
 <body>
 <main id="view" tabindex="-1"><p class="boot">正在打開圖書館</p></main>
 <nav id="tabs" class="tabs" aria-label="主選單" hidden></nav>
+<dialog id="box" class="box"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <noscript><p class="boot">這個 APP 需要開啟瀏覽器的 JavaScript 才能使用。</p></noscript>
 <script type="module" src="app.js"></script>

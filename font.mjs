@@ -10,16 +10,17 @@ const FONT = process.env.SERIF_FONT || 'C:/Windows/Fonts/NotoSerifTC-VF.ttf';
 const OUT = path.join(ROOT, 'src', 'fonts', 'serif.woff2');
 const LIST = path.join(ROOT, '字型用字.txt');
 
-// 會用襯線字的地方：書名、副標、作者、一句話、考自己的題目、情境、主題名稱，以及介面標題
+// 會用襯線字的地方：書名、副標、作者、一句話、考自己的題目、情境、主題名稱、里程碑的話，以及介面標題
 let text = '';
 for (const f of fs.readdirSync(path.join(ROOT, '內容'))) {
   if (!f.endsWith('.txt')) continue;
   text += f;
   for (const line of fs.readFileSync(path.join(ROOT, '內容', f), 'utf8').split(/\r?\n/)) {
-    if (/^[TSW1Q] /.test(line) || line.startsWith('@')) text += line.slice(1);
+    if (f === '里程碑.txt') text += line;
+    else if (/^[TSW1Q] /.test(line) || line.startsWith('@')) text += line.slice(1);
   }
 }
-for (const f of ['app.js', 'index.html']) {
+for (const f of ['app.js', 'stamp.js', 'index.html']) {
   const p = path.join(ROOT, 'src', f);
   if (fs.existsSync(p)) text += fs.readFileSync(p, 'utf8');
 }

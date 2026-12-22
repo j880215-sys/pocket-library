@@ -95,6 +95,35 @@ if (fs.existsSync(sitFile)) {
   });
 }
 
+/* 集點卡的里程碑：第幾本、哪個主題看完時，給自己的一段話 */
+const words = { n: {}, t: {}, all: '', more: [] };
+const wordFile = path.join(CONTENT, '里程碑.txt');
+if (fs.existsSync(wordFile)) {
+  let key = '';
+  const blocks = [];
+  fs.readFileSync(wordFile, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, n) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    if (line[0] === '@') blocks.push({ key: (key = line.slice(1).trim()), at: `里程碑.txt:${n + 1}`, l: [] });
+    else if (!key) errors.push(`里程碑.txt:${n + 1} 內容出現在第一個 @ 之前`);
+    else blocks.at(-1).l.push(line);
+    for (const [, k] of line.matchAll(/\{([^}]*)\}/g)) if (!['第一本', '第一天', '這本', '本數', '天數'].includes(k)) errors.push(`里程碑.txt:${n + 1} 沒有這個代換：{${k}}`);
+  });
+  for (const { key: k, at, l } of blocks) {
+    if (l.length < 2) errors.push(`${at} 「${k}」要有第一行大字和內文`);
+    const text = l.join('\n');
+    const [box, id] = /^\d+$/.test(k) ? [words.n, +k] : themes.some((t) => t.c === k) ? [words.t, k] : [null, k];
+    if (k === '之後') words.more.push(text);
+    else if (k === '全部') words.all ? errors.push(`${at} 「全部」重複了`) : (words.all = text);
+    else if (!box) errors.push(`${at} 看不懂「@${k}」`);
+    else if (box[id]) errors.push(`${at} 「${k}」重複了`);
+    else box[id] = text;
+  }
+}
+for (let n = 10; n <= 100; n += 10) if (!words.n[n]) errors.push(`里程碑.txt 缺少第 ${n} 本`);
+for (const t of themes) if (!words.t[t.c]) errors.push(`里程碑.txt 缺少主題 ${t.c}`);
+if (!words.all || !words.more.length) errors.push('里程碑.txt 缺少「全部」或「之後」');
+
 /* ---------- 檢查 ---------- */
 if (byId.size !== books.length) {
   const seen = new Set();
@@ -132,7 +161,7 @@ for (const b of books) {
 }
 
 const chars = books.reduce((n, b) => n + len(JSON.stringify([b.one, b.y, b.f, b.top, b.pts, b.act, b.note, b.qa]).replace(/["[\]{},:a-z]/g, '')), 0);
-console.log(`共 ${books.length} 本、${themes.length} 個主題、${books.reduce((n, b) => n + b.pts.length + 3, 0)} 個重點、${books.reduce((n, b) => n + b.qa.length, 0)} 題、${situations.length} 個情境，約 ${Math.round(chars / 1000) / 10} 萬字`);
+console.log(`共 ${books.length} 本、${themes.length} 個主題、${books.reduce((n, b) => n + b.pts.length + 3, 0)} 個重點、${books.reduce((n, b) => n + b.qa.length, 0)} 題、${situations.length} 個情境、${Object.keys(words.n).length + Object.keys(words.t).length + 1} 個里程碑，約 ${Math.round(chars / 1000) / 10} 萬字`);
 if (warns.length) console.log(`\n提醒 ${warns.length} 則：\n- ` + warns.join('\n- '));
 if (errors.length) {
   console.error(`\n錯誤 ${errors.length} 則：\n- ` + errors.join('\n- '));
@@ -141,7 +170,7 @@ if (errors.length) {
 if (CHECK_ONLY) process.exit(0);
 
 /* ---------- 輸出 ---------- */
-const data = JSON.stringify({ themes, books, situations });
+const data = JSON.stringify({ themes, books, situations, words });
 // 只覆寫，不刪除任何檔案
 fs.mkdirSync(OUT, { recursive: true });
 fs.cpSync(SRC, OUT, { recursive: true, force: true });
@@ -160,7 +189,8 @@ const version = hash.digest('hex').slice(0, 10);
 
 const sw = path.join(OUT, 'sw.js');
 if (fs.existsSync(sw)) {
-  const list = ['./', ...assets.filter((f) => f !== 'index.html')];
+  // 兩張大圖示只有安裝時會用到，不用先存進手機
+  const list = ['./', ...assets.filter((f) => f !== 'index.html' && !f.endsWith('-512.png'))];
   fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace('__VERSION__', version).replace("['__ASSETS__']", JSON.stringify(list)));
 }
 const app = path.join(OUT, 'app.js');

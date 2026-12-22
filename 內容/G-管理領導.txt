@@ -270,7 +270,7 @@ L https://www.managertoday.com.tw/articles/view/54347
 T 克服團隊領導的5大障礙
 S 洞悉人性、解決衝突的白金法則
 O The Five Dysfunctions of a Team
-W 派屈克．藍奇歐尼（Patrick Lencioni）
+W 派屈克．蘭奇歐尼（Patrick Lencioni）
 P 天下雜誌
 K 團隊,信任,衝突,承諾,當責
 1 團隊失靈像金字塔一層層往上垮：沒有信任，就不敢爭論、不會承諾、不肯負責，最後沒人在乎成果。
@@ -303,10 +303,12 @@ L https://www.cw.com.tw/article/5000570
 L https://www.businessweekly.com.tw/management/blog/3009849
 
 @one-minute-manager
-T 一分鐘經理人
+T 一分鐘經理
+S 每天花一分鐘，有效率的領導並激勵跟你肩並肩的夥伴
 O The One Minute Manager
-W 肯．布蘭查、史賓賽．強森（Ken Blanchard, Spencer Johnson）
-K 目標,稱讚,更正,帶人,寓言
+W 肯．布蘭佳、史賓賽．強森（Ken Blanchard, Spencer Johnson）
+P 晨星
+K 一分鐘經理人,目標,稱讚,更正,帶人,寓言
 1 帶人不必花很多時間：目標講清楚、做對立刻稱讚、做錯立刻更正，三件事各一分鐘。
 Y 一位年輕人到處尋找好主管，最後遇到一位有空、又帶得出好成績的經理。他和部屬聊天，學到三個祕密。
 F 第一次帶人，或帶人帶到沒時間做事的主管。

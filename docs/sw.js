@@ -1,6 +1,6 @@
 // 離線使用：安裝時把整個 APP 存進手機，之後沒網路也能開
 // 同一個網址底下還有別的網站，所以只處理自己的快取（plib- 開頭）
-const VERSION = '2fd5fdb994';
+const VERSION = 'eecdbf9fdd';
 const CACHE = 'plib-' + VERSION;
 const ASSETS = ["./","app.css","app.js","books.json","boot.js","fonts/OFL.txt","fonts/serif.woff2","icons/apple-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","icons/maskable-512.png","manifest.webmanifest"];
 

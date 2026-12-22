@@ -43,14 +43,21 @@ function tidy(x) {
   if (isObj(x.set)) Object.assign(s.set, x.set);
   if (isObj(x.last)) s.last = x.last;
   if (isObj(x.day)) s.day = x.day;
-  for (const id in s.stamp) {
-    s.stamp[id] = Array.isArray(s.stamp[id]) ? s.stamp[id].filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)) : [];
-    if (!s.stamp[id].length) delete s.stamp[id];
+  const isDay = (d) => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d);
+  const isMark = (k) => typeof k === 'string' && /^[tp]\d{1,2}$/.test(k);
+  for (const [key, ok] of [['stamp', isDay], ['mark', isMark]]) {
+    for (const id in s[key]) {
+      s[key][id] = Array.isArray(s[key][id]) ? s[key][id].filter(ok) : [];
+      if (!s[key][id].length) delete s[key][id];
+    }
   }
-  for (const id in s.seen) if (!Array.isArray(s.seen[id])) delete s.seen[id];
-  for (const id in s.mark) if (!Array.isArray(s.mark[id])) delete s.mark[id];
+  for (const id in s.seen) {
+    if (Array.isArray(s.seen[id])) s.seen[id] = [0, 1, 2].map((i) => +s.seen[id][i] || 0);
+    else delete s.seen[id];
+  }
   for (const id in s.note) if (!isObj(s.note[id]) || typeof s.note[id].t !== 'string') delete s.note[id];
-  for (const k in s.card) if (!isObj(s.card[k]) || !/^\d{4}-\d\d-\d\d$/.test(s.card[k].due)) delete s.card[k];
+  for (const k in s.card) if (!isObj(s.card[k]) || !isDay(s.card[k].due)) delete s.card[k];
+  s.todo = s.todo.filter((x) => typeof x.b === 'string' && Number.isInteger(x.i)).map((x) => ({ b: x.b, i: x.i, at: +x.at || 0, done: +x.done || 0 }));
   // 備份檔可能被改過，書的代號只收 my-英數字，其他的一律不要
   const ids = new Set();
   s.mine = s.mine.filter((b) => /^my-[a-z0-9]{1,40}$/.test(b.id) && typeof b.t === 'string' && b.t && !ids.has(b.id) && ids.add(b.id)).map(tidyOwn);

@@ -1,0 +1,76 @@
+/* 封面和書背。--u 是封面寬度的百分之一，由外層決定 */
+.art { display: block; width: 100%; height: 100%; fill: var(--a); stroke: none; stroke-width: 0; stroke-linecap: round; stroke-linejoin: round; }
+.art .g { fill: var(--g); } .art .t { fill: var(--t); } .art .a { fill: var(--a); } .art .b { fill: var(--b); } .art .d { fill: var(--d); }
+.art .sg { stroke: var(--g); } .art .st { stroke: var(--t); } .art .sa { stroke: var(--a); } .art .sb { stroke: var(--b); } .art .sd { stroke: var(--d); }
+
+.cv { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--g); color: var(--t); }
+.cv-t, .cv-w { position: absolute; font-style: normal; white-space: nowrap; }
+.cv-t { left: calc(var(--u) * 9); top: calc(var(--u) * 9); font: 700 calc(var(--u) * var(--f))/1.17 var(--serif); }
+.cv-w { font: 500 calc(var(--u) * 5.2)/1.2 var(--sans); letter-spacing: .04em; opacity: .86; }
+.cv-r { right: calc(var(--u) * 6); top: calc(var(--u) * 10); writing-mode: vertical-rl; }
+.cv-u { left: calc(var(--u) * 9.6); top: calc(var(--u) * var(--wy)); }
+.cv-v .cv-t { left: auto; right: calc(var(--u) * 8); writing-mode: vertical-rl; }
+.cv-l { right: calc(var(--u) * (10 + var(--tw))); top: calc(var(--u) * 10); writing-mode: vertical-rl; }
+.cv-n { right: calc(var(--u) * (8 + var(--tw) / 2 - 3)); top: calc(var(--u) * var(--wy)); writing-mode: vertical-rl; }
+.cv-b .cv-t { top: auto; bottom: calc(var(--u) * 9); }
+.cv-b .cv-r { top: auto; bottom: calc(var(--u) * 10); }
+.cv-s .cv-t { padding: calc(var(--u) * 6) calc(var(--u) * 3); line-height: 1.2; color: #2A2320; background: #FBF4E4; box-shadow: inset 0 0 0 calc(var(--u) * 1.6) #FBF4E4, inset 0 0 0 calc(var(--u) * 2.1) #2A2320; writing-mode: vertical-rl; }
+.cv-s .cv-r { top: auto; bottom: calc(var(--u) * 8); right: calc(var(--u) * 7); }
+.upr { text-orientation: upright; letter-spacing: -.04em; }
+.tcy { display: inline-block; writing-mode: horizontal-tb; width: 1em; line-height: 1; letter-spacing: -.03em; text-align: center; text-indent: -.06em; }
+
+.sp { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; background: var(--g); color: var(--t); }
+.sp-i { flex: none; width: 100%; aspect-ratio: 1; }
+.sp-t { flex: 1; min-height: 0; display: grid; place-content: center; }
+.sp-t b { writing-mode: vertical-rl; font: 700 var(--f)/1.16 var(--serif); letter-spacing: .03em; white-space: nowrap; }
+.sp-n { flex: none; width: 100%; height: 22px; margin-bottom: 11px; display: grid; place-items: center; font: 600 11px/1 var(--sans); font-variant-numeric: tabular-nums; color: #15302A; background: #FDFEFB; }
+.is-read .sp-n, .mini.is-read i { background: #5B3FC4; color: #fff; }
+.own .cv-t, .own .sp-t b { font-family: var(--serif-sys); }
+.sp::after { /* 書背是圓的：左右暗、中間亮 */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / .24), rgb(0 0 0 / 0) 15%, rgb(255 255 255 / .15) 35%, rgb(255 255 255 / 0) 62%, rgb(0 0 0 / .22));
+}
+.sp-0 .sp-i { order: 0; }
+.sp-1 .sp-t { order: 0; } .sp-1 .sp-i { order: 1; } .sp-1 .sp-n { order: 2; }
+.sp-1 { padding-top: 9px; }
+.sp-2::before { content: ""; flex: none; width: 100%; height: 9px; background: var(--a); }
+
+.spine .sp, .vol .sp { border-radius: 3px 3px 1px 1px; }
+.spine.is-fav::after, .vol.is-fav .v-s::after, .vol.is-fav .v-c::after { /* 收藏的緞帶 */
+  content: ""; position: absolute; top: -8px; right: 7px; width: 9px; height: 22px; background: var(--ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+
+.mini { flex: none; display: flex !important; flex-direction: column; width: 46px; border-radius: 3px; overflow: hidden; background: var(--g); box-shadow: 0 1px 3px rgb(10 30 24 / .28); }
+.mini .art { height: 46px; }
+.mini i { height: 18px; display: grid; place-items: center; font: 600 10.5px/1 var(--sans); font-variant-numeric: tabular-nums; color: #15302A; background: #FDFEFB; }
+
+/* ---------- 首頁可以滑的書架 ---------- */
+.reel { height: calc(var(--px, 219px) + 34px); overflow: hidden; user-select: none; -webkit-user-select: none; }
+.reel::after { content: ""; position: absolute; z-index: 0; inset: auto 0 0; height: 13px; background: linear-gradient(var(--lip-lo), var(--lip)); opacity: .55; }
+.reel-s { position: absolute; z-index: 1; inset: 0 0 5px; }
+.reel-t { position: absolute; z-index: 2; inset: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; cursor: pointer; }
+.reel-t::-webkit-scrollbar { display: none; }
+.reel-t:focus-visible { outline-offset: -5px; }
+.reel-t i { flex: none; width: var(--step, 94px); scroll-snap-align: start; }
+.reel-t::after { content: ""; flex: none; width: calc(100% - var(--step, 94px)); }
+.vol { position: absolute; left: 50%; bottom: 0; }
+.vol > * { --eye: calc(100% - 128px); position: absolute; bottom: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; will-change: transform; }
+.v-c { left: 0; transform-origin: 0 var(--eye); border-radius: 1px 4px 4px 1px; box-shadow: 0 9px 16px -7px rgb(8 26 20 / .6); }
+.v-c .cv { border-radius: inherit; }
+.v-c .cv::after { /* 封面靠書背那側的壓痕 */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / .16), rgb(0 0 0 / 0) 3.5%, rgb(0 0 0 / .13) 6%, rgb(255 255 255 / .16) 7.5%, rgb(255 255 255 / 0) 13%, rgb(255 255 255 / 0) 96%, rgb(0 0 0 / .1));
+}
+.v-s { right: 0; transform-origin: 100% var(--eye); }
+.v-b { left: 0; transform-origin: 0 var(--eye); background: linear-gradient(rgb(6 20 15 / .5), rgb(6 20 15 / .5)), var(--g); backface-visibility: visible; -webkit-backface-visibility: visible; }
+.v-c > i, .v-s > i { position: absolute; inset: 0; border-radius: inherit; background: #0A1612; opacity: 0; will-change: opacity; }
+.reel-h { position: absolute; z-index: 3; top: 5px; left: 0; right: 0; text-align: center; font-size: .8125rem; line-height: 1.5; color: var(--ink2); pointer-events: none; transition: opacity .3s; }
+.reel-h.off { opacity: 0; }
+.reel-b { position: absolute; z-index: 4; top: 50%; width: 44px; height: 44px; margin-top: -22px; display: grid; place-items: center; border-radius: 50%; color: var(--ink); background: var(--paper); box-shadow: 0 2px 8px rgb(10 30 24 / .3); opacity: 0; pointer-events: none; }
+.reel-b:nth-of-type(1) { left: 10px; }
+.reel-b:nth-of-type(2) { right: 10px; }
+.reel-b:focus-visible { opacity: 1; pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) {
+  .reel:hover .reel-b { opacity: 1; pointer-events: auto; }
+}

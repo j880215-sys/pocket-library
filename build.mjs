@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { ART } from './src/art.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(ROOT, 'src');
@@ -158,7 +159,11 @@ for (const b of books) {
     if (len(p.d) > 150) w(`重點說明太長（${len(p.d)} 字）：${p.t}`);
   }
   if (!b.p) w('沒有列出版社');
+  if (!ART[b.id]) w('還沒有畫封面（src/art.js），先用自動產生的圖案');
+  else if (ART[b.id][2].replace(/\//g, '') !== b.t.replace(/－/g, '')) e(`封面上的書名和內容不一樣：${ART[b.id][2]}`);
 }
+
+for (const id in ART) if (!byId.has(id)) warns.push(`src/art.js 有一張封面沒有對應的書：${id}`);
 
 const chars = books.reduce((n, b) => n + len(JSON.stringify([b.one, b.y, b.f, b.top, b.pts, b.act, b.note, b.qa]).replace(/["[\]{},:a-z]/g, '')), 0);
 console.log(`共 ${books.length} 本、${themes.length} 個主題、${books.reduce((n, b) => n + b.pts.length + 3, 0)} 個重點、${books.reduce((n, b) => n + b.qa.length, 0)} 題、${situations.length} 個情境、${Object.keys(words.n).length + Object.keys(words.t).length + 1} 個里程碑，約 ${Math.round(chars / 1000) / 10} 萬字`);

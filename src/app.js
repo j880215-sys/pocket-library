@@ -1,6 +1,8 @@
 /* 口袋圖書館：所有紀錄都只存在這支手機的瀏覽器裡（localStorage，名稱 plib:data） */
 
 import { sealSmall, sealBig } from './stamp.js';
+import { look, art, back, mini } from './cover.js';
+import { startReel } from './reel.js';
 
 const VERSION = '__VERSION__';
 const KEY = 'plib:data';
@@ -11,7 +13,6 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const view = $('#view');
 const tabs = $('#tabs');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -123,44 +124,25 @@ const themeOf = (c) => DATA.themes.find((t) => t.c === c) || { c: 'Z', n: '我�
 const allThemes = () => [...DATA.themes, ...(S.mine.length ? [themeOf('Z')] : [])];
 const isRead = (id) => !!S.stamp[id]?.length;
 const isFav = (id) => !!S.fav[id];
-const skin = (b) => `--c:var(--c${b.c})${b.c === 'F' ? ';--on:#221A06' : ''}`;
+const skin = (b) => `--c:var(--c${b.c})`;
 const own = (b) => (b.own ? ' own' : '');
 const size = (s) => [...s].length;
 
-/* 直排時，兩個字以內的數字和英文轉正 */
-const vert = (s) =>
-  esc(s).replace(/&#?\w+;|[A-Za-z0-9+%]+/g, (m) => {
-    if (m[0] === '&') return m;
-    if (m.length <= 2) return `<span class="tcy">${m}</span>`;
-    return /^[A-Z]{3,4}$/.test(m) ? `<span class="upr">${m}</span>` : m;
-  });
+const marks = (b) => `${isRead(b.id) ? ' is-read' : ''}${isFav(b.id) ? ' is-fav' : ''}`;
+const state = (b) => [isRead(b.id) && '看過', isFav(b.id) && '收藏'].filter(Boolean).map((x) => `，${x}`).join('');
 
-/* 書背的高矮胖瘦由代號決定，同一本書永遠長一樣 */
-function spine(b, cls = '') {
-  let h = 7;
-  for (const c of b.id) h = (h * 33 + c.charCodeAt(0)) >>> 0;
-  const L = size(b.t);
-  const two = L > 7;
-  const H = L > 10 ? 202 : 170 + (h % 5) * 8;
-  const W = two ? 58 : 41 + ((h >> 4) % 4) * 3;
-  const per = two ? Math.ceil(L / 2) : L;
-  const f = Math.max(12, Math.min(two ? 17 : 20, (H - 62) / (per * 1.08)));
-  const state = [isRead(b.id) && '看過', isFav(b.id) && '收藏'].filter(Boolean).join('、');
-  return `<a class="spine ${cls}${isRead(b.id) ? ' is-read' : ''}${isFav(b.id) ? ' is-fav' : ''}" href="#/b/${b.id}" data-book style="${skin(b)};--w:${W}px;--h:${H}px;--f:${f.toFixed(1)}px" aria-label="${esc(b.t)}，${esc(b.w)}${state ? `，${state}` : ''}"><span class="spine-t${own(b)}" aria-hidden="true">${vert(b.t)}</span><span class="spine-n" aria-hidden="true">${b.n}</span></a>`;
-}
-function cover(b) {
-  const L = size(b.t);
-  const two = L > 6;
-  const f = Math.min(two ? 24 : 32, 150 / ((two ? Math.ceil(L / 2) : L) * 1.1));
-  return `<a class="cover" href="#/b/${b.id}" data-book style="${skin(b)};--f:${f.toFixed(1)}px" aria-label="翻開《${esc(b.t)}》"><span class="cover-t${own(b)}" aria-hidden="true">${vert(b.t)}</span><span class="stk" aria-hidden="true">${b.n}</span></a>`;
+function spine(b) {
+  const x = back(b, 212);
+  return `<a class="spine${marks(b)}" href="#/b/${b.id}" data-book style="width:${x.w.toFixed(1)}px;height:${x.h.toFixed(1)}px" aria-label="${esc(b.t)}，${esc(b.w)}${state(b)}">${x.html}</a>`;
 }
 const row = (b, text, page = 0, find = '') =>
-  `<a class="rowb" href="#/b/${b.id}${page ? `/${page}` : ''}" data-book${find ? ` data-hit="${esc(find)}"` : ''} style="${skin(b)}"><span class="mini${isRead(b.id) ? ' is-read' : ''}" aria-hidden="true"><span class="stk">${b.n}</span></span><span class="rowb-m"><b class="${own(b).trim()}">${esc(b.t)}</b><span>${text ?? esc(b.one)}</span></span>${isFav(b.id) ? icon('ribbon') : ''}</a>`;
+  `<a class="rowb" href="#/b/${b.id}${page ? `/${page}` : ''}" data-book${find ? ` data-hit="${esc(find)}"` : ''}>${mini(b, isRead(b.id))}<span class="rowb-m"><b class="${own(b).trim()}">${esc(b.t)}</b><span>${text ?? esc(b.one)}</span></span>${isFav(b.id) ? icon('ribbon') : ''}</a>`;
 const tag = (t, extra = '') => `<span class="tag" style="--c:var(--c${t.c})"><i${t.c === 'F' ? ' class="lite"' : ''}>${t.c}</i>${esc(t.n)}</span>${extra}`;
 
 /* ---------- 圖示 ---------- */
 const ICONS = {
   back: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="m9 5 7 7-7 7"/>',
   ribbon: '<path d="M7 3.8h10v16.4l-5-3.8-5 3.8z"/>',
   share: '<path d="M12 15V4M8 7.6 12 3.6l4 4M6 11.5v8.7h12v-8.7"/>',
   find: '<circle cx="11" cy="11" r="6.3"/><path d="m15.8 15.8 4.4 4.4"/>',
@@ -170,7 +152,7 @@ const ICONS = {
   spark: '<path fill="currentColor" d="M12 2.5q1.3 8.2 9.5 9.5-8.2 1.3-9.5 9.5-1.3-8.2-9.5-9.5 8.2-1.3 9.5-9.5z"/>',
   turn: '<path d="M4.6 10.4A7.8 7.8 0 0 1 19 8.2M19.4 13.6A7.8 7.8 0 0 1 5 15.8M19.4 3.8v4.6h-4.6M4.6 20.2v-4.6h4.6"/>',
   box: '<rect x="4.5" y="4.5" width="15" height="15" rx="2"/>',
-  today: '<path d="M12 6.6C10 5.1 7 4.6 3.4 4.9v13c3.6-.3 6.6.2 8.6 1.7 2-1.5 5-2 8.6-1.7v-13C17 4.6 14 5.1 12 6.6zM12 6.6v13"/>',
+  home: '<path d="M3.6 11.4 12 4l8.4 7.4M6 9.6v10.2h12V9.6M9.9 19.8v-5.6h4.2v5.6"/>',
   shelf: '<path d="M4.5 5h3.7v12.5H4.5zM10.2 7.5h3.6v10h-3.6zM15.6 6.2l3-.7 2.3 11.6-3 .7zM3 20.4h18"/>',
   review: '<path d="M8.2 7.6V4.4h11.4v11.4h-3.2M4.4 8.2h11.4v11.4H4.4z"/>',
   me: '<path d="M5.5 3.8h13v16.4h-13zM8.6 8h6.8M8.6 11.4h6.8"/><path d="M12.4 15h3v2.4h-3z"/>',
@@ -189,7 +171,7 @@ function toast(msg, label, fn) {
   toastTimer = setTimeout(() => t.classList.remove('show'), label ? 7000 : 3200);
 }
 
-/* ---------- 今天 ---------- */
+/* ---------- 首頁 ---------- */
 function dayBook(force) {
   const today = ymd();
   if (!force && S.day?.d === today && BY.has(S.day.id)) return BY.get(S.day.id);
@@ -212,29 +194,31 @@ function cardOf(k) {
   return x ? { k, b, q: x.q, a: x.a } : null;
 }
 
-function viewToday() {
-  const b = dayBook();
-  const shelf = BOOKS.filter((x) => x.c === b.c);
-  const i = shelf.indexOf(b);
-  const at = (k) => shelf[(i + k + shelf.length * 3) % shelf.length];
+const stop = { d: '', id: '' }; // 書架停在哪一本。隔天打開，換成新的一本
+const lead = (b) => `<p class="say${own(b)}${size(b.one) > 47 ? ' long' : ''}">${esc(b.one)}</p><p class="by">《${esc(b.t)}》${esc(b.w.replace(/（.*?）/g, ''))}</p>`;
+const lipIn = (b) => tag(themeOf(b.c), '<small>看整排書</small>');
+function viewHome() {
+  const b = (stop.d === ymd() && BY.get(stop.id)) || dayBook();
+  Object.assign(stop, { d: ymd(), id: b.id });
   const now = new Date();
   const n = due().length;
   const last = S.last && BY.get(S.last.id);
   const todo = S.todo.map((x, k) => ({ ...x, k })).filter((x) => !x.done && BY.get(x.b)?.act[x.i]);
   return `
   <div class="wrap"><header class="top"><h1>口袋圖書館</h1><p>${now.getMonth() + 1} 月 ${now.getDate()} 日 星期${'日一二三四五六'[now.getDay()]}</p></header></div>
-  <section class="case" aria-label="今天這本書">
-    <div class="bay"><div class="stand">${[-3, -2, -1].map((k) => spine(at(k))).join('')}${cover(b)}${[1, 2, 3].map((k) => spine(at(k), k === 1 ? 'lean' : '')).join('')}</div></div>
-    <a class="lip" href="#/shelf" data-do="theme" data-c="${b.c}">${tag(themeOf(b.c), '<small>看整排書</small>')}</a>
+  <section class="case" aria-label="書架">
+    <div class="bay reel"><div class="reel-s" aria-hidden="true"></div><div class="reel-t" tabindex="0" role="group" aria-label="書架，左右滑動換書"></div>
+      <button class="reel-b" type="button" data-do="step" data-v="-1" aria-label="上一本">${icon('back')}</button><button class="reel-b" type="button" data-do="step" data-v="1" aria-label="下一本">${icon('next')}</button>
+      ${S.tip.swipe ? '' : '<p class="reel-h">左右滑動換書</p>'}</div>
+    <a class="lip" id="lip" href="#/shelf" data-do="theme" data-c="${b.c}">${lipIn(b)}</a>
   </section>
   <div class="wrap">
-    <p class="say">${esc(b.one)}</p>
-    <p class="by">《${esc(b.t)}》${esc(b.w)}</p>
-    <div class="btns"><a class="btn grow" href="#/b/${b.id}" data-book>翻開這本</a><button class="btn line" type="button" data-do="reroll">換一本</button></div>
+    <div class="lead" id="lead" aria-live="polite">${lead(b)}</div>
+    <div class="btns"><a class="btn grow" id="open" href="#/b/${b.id}" data-book>翻開這本</a><button class="btn line" type="button" data-do="reroll">換一本</button></div>
     ${cardStrip()}
     ${n || (last && !isRead(last.id) && last.id !== b.id) ? `<section class="sec"><h2>接著做</h2>
       ${n ? `<a class="slab" href="#/review"><span class="num">${n}</span><span><b>題要複習</b><span class="hint">想一下再看答案，記得更久</span></span></a>` : ''}
-      ${last && !isRead(last.id) && last.id !== b.id ? `<a class="slab" href="#/b/${last.id}/${(S.last.p || 0) + 1}" data-book style="${skin(last)}"><span class="mini" aria-hidden="true"><span class="stk">${last.n}</span></span><span><b>${esc(last.t)}</b><span class="hint">上次看到「${PAGES[S.last.p || 0]}」</span></span></a>` : ''}
+      ${last && !isRead(last.id) && last.id !== b.id ? `<a class="slab" href="#/b/${last.id}/${(S.last.p || 0) + 1}" data-book>${mini(last)}<span><b>${esc(last.t)}</b><span class="hint">上次看到「${PAGES[S.last.p || 0]}」</span></span></a>` : ''}
     </section>` : ''}
     ${todo.length ? `<section class="sec"><h2>正在試的事</h2>${todo.slice(0, 4).map(doRow).join('')}${todo.length > 4 ? `<p><a class="btn line small" href="#/me/todo">看全部 ${todo.length} 件</a></p>` : ''}</section>` : ''}
     <section class="sec"><h2>你現在遇到什麼狀況？</h2><div class="chips">${DATA.situations.map((s, k) => `<a class="chip" href="#/s/${k}">${esc(s.t)}</a>`).join('')}</div></section>
@@ -242,6 +226,74 @@ function viewToday() {
     ${installCard()}
   </div>`;
 }
+// 介紹的高度照大部分的書留好，換書時下面的按鈕才不會上下跳
+function steady() {
+  const box = $('#lead');
+  if (!box) return;
+  const all = DATA.books.map((b) => b.one).sort((x, y) => size(x) - size(y));
+  const p = document.createElement('p');
+  p.className = 'say';
+  p.style.cssText = 'position:absolute;inset:0 0 auto;min-height:0;visibility:hidden';
+  p.textContent = all[Math.floor(all.length * 0.9)];
+  box.append(p);
+  box.style.setProperty('--say', `${p.offsetHeight}px`);
+  p.remove();
+}
+addEventListener('resize', steady);
+
+let reel = null;
+let entered = false;
+function startHome() {
+  const box = $('.reel');
+  if (!box) return;
+  let timer = 0;
+  steady();
+  reel = startReel(box, {
+    books: BOOKS, at: stop.id, marks,
+    onOpen(b, el) {
+      opener = el;
+      location.hash = `#/b/${b.id}`;
+    },
+    // 轉到另一本：主題和按鈕馬上跟著換，介紹等停下來再換，滑很快時字才不會一直閃
+    onTurn(b, auto) {
+      if (b.id === stop.id) return;
+      if (!auto && !S.tip.swipe) { // 會滑了，提示就收起來
+        S.tip.swipe = 1;
+        save();
+        $('.reel-h')?.classList.add('off');
+      }
+      stop.id = b.id;
+      $('#open').href = `#/b/${b.id}`;
+      const lip = $('#lip');
+      if (lip.dataset.c !== b.c) {
+        lip.dataset.c = b.c;
+        lip.innerHTML = lipIn(b);
+      }
+      const box = $('#lead');
+      box.classList.add('off');
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        box.innerHTML = lead(BY.get(stop.id));
+        box.classList.remove('off');
+      }, 170);
+    },
+  });
+  if (!entered) reel.enter();
+  entered = true;
+}
+// 從桌面再打開 APP：書架再滑進來一次；隔天打開就換成新的一本
+let away = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    away = Date.now();
+    return;
+  }
+  const dawn = stop.d !== ymd();
+  if (cur !== '' || dlg.open || (!dawn && (scrollY > 160 || Date.now() - away < 2e4))) return;
+  if (dawn) scrollAt[''] = 0;
+  entered = false;
+  render();
+});
 const doRow = (x) => {
   const b = BY.get(x.b);
   const a = b.act[x.i];
@@ -352,8 +404,8 @@ function snippet(s, raw) {
 /* ---------- 情境、快翻 ---------- */
 function viewSituation({ b: k }) {
   const s = DATA.situations[+k];
-  if (!s) return viewToday();
-  return `<div class="wrap"><button class="back" type="button" data-do="back">${icon('back')}今天</button><header class="top"><h1>${esc(s.t)}</h1></header>
+  if (!s) return viewHome();
+  return `<div class="wrap"><button class="back" type="button" data-do="back">${icon('back')}首頁</button><header class="top"><h1>${esc(s.t)}</h1></header>
     ${s.b.map(([id, why]) => row(BY.get(id), esc(why))).join('')}
     ${s.tip ? `<div class="note"><p>${esc(s.tip)}</p></div>` : ''}
     <section class="sec"><h2>其他狀況</h2><div class="chips">${DATA.situations.map((x, i) => (i === +k ? '' : `<a class="chip" href="#/s/${i}">${esc(x.t)}</a>`)).join('')}</div></section></div>`;
@@ -366,7 +418,7 @@ function viewFlip() {
   }
   return `<div class="flip" tabindex="0" aria-label="一句話快翻">${flipOrder.map((id, i) => {
     const b = BY.get(id);
-    return `<section class="leaf" style="${skin(b)}"><p>${i + 1} / ${flipOrder.length}</p><p class="big">${esc(b.one)}</p><div><p class="who"><b>${esc(b.t)}</b>${esc(b.w)}</p><div class="btns"><a class="btn grow" href="#/b/${b.id}" data-book>翻開這本</a><button class="btn line" type="button" data-do="fav" data-id="${b.id}" aria-pressed="${isFav(b.id)}">${isFav(b.id) ? '已收藏' : '收藏'}</button></div></div></section>`;
+    return `<section class="leaf" style="${look(b).style}">${art(b, look(b).crop)}<p>${i + 1} / ${flipOrder.length}</p><p class="big">${esc(b.one)}</p><div><p class="who"><b>${esc(b.t)}</b>${esc(b.w.replace(/（.*?）/g, ''))}</p><div class="btns"><a class="btn grow" href="#/b/${b.id}" data-book>翻開這本</a><button class="btn line" type="button" data-do="fav" data-id="${b.id}" aria-pressed="${isFav(b.id)}">${isFav(b.id) ? '已收藏' : '收藏'}</button></div></div></section>`;
   }).join('')}</div>`;
 }
 
@@ -490,7 +542,7 @@ function rearOf(m, list) {
   const x = list[m.i];
   return `<div class="rear"><span class="rear-s" aria-hidden="true">${sealSmall(x.b.c)}</span><h2>${esc(head)}</h2>${rest.map((p) => `<p>${esc(p)}</p>`).join('')}<p class="rear-f"><span>${goalName(m)}</span><span>${roc(x.d)}</span></p></div>`;
 }
-const mini = (list, k) => `<span class="mcard" aria-hidden="true">${Array.from({ length: CARD }, (_, i) => { const x = list[k * CARD + i]; return `<i${x ? ` style="background:var(--k${x.b.c})"` : ''}></i>`; }).join('')}</span>`;
+const cardMini = (list, k) => `<span class="mcard" aria-hidden="true">${Array.from({ length: CARD }, (_, i) => { const x = list[k * CARD + i]; return `<i${x ? ` style="background:var(--k${x.b.c})"` : ''}></i>`; }).join('')}</span>`;
 const nowCard = (list) => Math.min(Math.floor(list.length / CARD), Math.ceil(BOOKS.length / CARD) - 1);
 const nextLine = (n) => {
   const g = nextGoal(n);
@@ -504,7 +556,7 @@ const nextUp = (n) => {
 function cardStrip() {
   const list = collected();
   const k = nowCard(list);
-  return `<a class="slab strip" href="#/me/card">${mini(list, k)}<span><b>集點卡第 ${k + 1} 張</b><span class="hint">${nextLine(list.length)}</span></span></a>`;
+  return `<a class="slab strip" href="#/me/card">${cardMini(list, k)}<span><b>集點卡第 ${k + 1} 張</b><span class="hint">${nextLine(list.length)}</span></span></a>`;
 }
 function viewCard() {
   const list = collected();
@@ -533,7 +585,7 @@ function cheer(goals, after) {
   openBox(`<div class="stage cheer">${confetti()}<div class="turn"><div class="face">${frontOf(m, list, { still: true, fresh: true })}</div><div class="face" inert>${rearOf(m, list)}</div></div>
     <div class="btns"><button class="btn grow" type="button" data-do="closebox" autofocus>收下</button>${more.length ? '' : '<a class="btn line" href="#/me/card">看集點卡</a>'}</div></div>`, goalName(m), () => cheer(more, after));
   const card = $('.turn', dlg);
-  setTimeout(() => card.isConnected && flip(card, true), reduce.matches ? 0 : 1500);
+  setTimeout(() => card.isConnected && flip(card, true), 1500);
 }
 const confetti = () => `<span class="bits" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => {
   const a = (i / 22) * Math.PI * 2 + (i % 3) * 0.3;
@@ -569,17 +621,20 @@ dlg.addEventListener('click', (e) => (e.target === dlg || e.target.classList.con
 function viewReader({ b: id, c: pg }) {
   const b = BY.get(id);
   if (!b) return `<div class="wrap"><header class="top"><h1>找不到這本書</h1></header><p class="hint">可能是網址打錯，或這本書只存在另一支手機。</p><div class="btns"><a class="btn" href="#/shelf">回書庫</a></div></div>`;
-  const L = size(b.t);
-  const f = L <= 5 ? 2.75 : L <= 8 ? 2.25 : L <= 11 ? 1.875 : 1.625;
+  // 書名照封面的斷行。最長的一行決定字的大小，字再大也不會超出畫面
+  const lines = b.own ? [b.t] : look(b).lines;
+  const L = Math.max(...lines.map(size));
+  const f = lines.length > 1 ? (L <= 5 ? 2.25 : L <= 7 ? 2 : 1.875) : L <= 5 ? 2.75 : L <= 8 ? 2.25 : L <= 11 ? 1.875 : 1.625;
   const top = b.top.length ? b.top : b.pts.slice(0, 3);
   const info = [b.p && `出版社：${esc(b.p)}`, b.o && `原文書名：${esc(b.o)}`].filter(Boolean).join('<br>');
-  const p1 = `<header class="band" style="--f:${f}rem"><div class="wrap"><span class="stk">${b.n}</span><h1 class="${own(b).trim()}">${esc(b.t)}</h1>${b.s ? `<p class="band-s">${esc(b.s)}</p>` : ''}<p class="band-w">${esc(b.w)}${info ? `<br>${info}` : ''}</p></div></header>
+  const p1 = `<header class="band" style="--f:${f}rem;--col:${L};--row:${b.own ? Math.ceil(L / 9) : lines.length};--fit:calc((100vw - 2 * var(--pad)) / ${Math.min(b.own ? 9 : 99, L) * 1.03})">${art(b, look(b).crop)}<div class="wrap"><span class="stk">${b.n}</span><h1 class="${own(b).trim()}">${lines.map(esc).join('<br>')}</h1>${b.s ? `<p class="band-s">${esc(b.s)}</p>` : ''}<p class="band-w">${esc(b.w)}</p></div></header>
     <div class="wrap">
       ${b.one ? `<p class="say${own(b)}">${esc(b.one)}</p>` : ''}
       ${b.y ? `<h2>這本在談什麼</h2><p>${esc(b.y)}</p>` : ''}
       ${b.f ? `<h2>適合誰看</h2><p>${esc(b.f)}</p>` : ''}
       ${top.length ? `<h2>先記住這${NUM[top.length] || '些'}件事</h2><ul class="pts">${top.map((x, i) => point(b, x, b.top.length ? `t${i}` : `p${i}`)).join('')}</ul>` : ''}
       ${b.pts.length ? `<button class="btn next" type="button" data-do="page" data-p="1">看全部 ${b.pts.length} 個重點</button>` : ''}
+      ${info ? `<p class="hint colophon">${info}</p>` : ''}
     </div>`;
   const p2 = `<div class="wrap"><h2 style="padding-top:22px">全部重點</h2><p class="hint">點鉛筆可以畫線，畫過的會收在「我的」。</p><ul class="pts">${b.pts.map((x, i) => point(b, x, `p${i}`)).join('')}</ul>
       <button class="btn next" type="button" data-do="page" data-p="2">把它用起來</button></div>`;
@@ -595,10 +650,11 @@ function viewReader({ b: id, c: pg }) {
       ${pocket(b)}
       ${b.r.length ? `<h2 style="margin-top:36px">接著看</h2><div class="more">${b.r.map((x) => BY.get(x)).filter(Boolean).map((x) => row(x)).join('')}</div>` : ''}
       ${b.l.length ? `<h2 style="margin-top:30px">參考資料</h2><p class="hint">重點是參考這些資料，用自己的話整理的。想看完整內容，請找原書。</p><p class="src">${b.l.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(hostName(u))}</a>`).join('')}</p>` : ''}
-      ${b.own ? `<div class="btns" style="padding-top:28px"><a class="btn line small" href="#/me/add/${b.id}">修改這本</a><button class="btn warn small" type="button" data-do="delbook" data-id="${b.id}">刪除這本</button></div>` : ''}
+      <div class="btns" style="padding-top:28px"><button class="btn line grow" type="button" data-do="home">${icon('home')}回首頁</button></div>
+      ${b.own ? `<div class="btns"><a class="btn line small" href="#/me/add/${b.id}">修改這本</a><button class="btn warn small" type="button" data-do="delbook" data-id="${b.id}">刪除這本</button></div>` : ''}
     </div>`;
-  return `<section class="reader" style="${skin(b)}" data-id="${b.id}">
-    <div class="rbar"><button class="ic" type="button" data-do="back" aria-label="回上一頁">${icon('back')}</button><p class="${own(b).trim()}" aria-hidden="true">${esc(b.t)}</p><button class="ic" type="button" data-do="share" data-id="${b.id}" aria-label="分享這本書">${icon('share')}</button><button class="ic" type="button" data-do="fav" data-id="${b.id}" aria-pressed="${isFav(b.id)}" aria-label="收藏">${icon('ribbon')}</button></div>
+  return `<section class="reader" style="${skin(b)};${look(b).style}" data-id="${b.id}">
+    <div class="rbar"><button class="ic" type="button" data-do="back" aria-label="回上一頁">${icon('back')}</button><button class="ic ic-t" type="button" data-do="home" aria-label="回首頁">${icon('home')}<span>首頁</span></button><p class="${own(b).trim()}" aria-hidden="true">${esc(b.t)}</p><button class="ic" type="button" data-do="share" data-id="${b.id}" aria-label="分享這本書">${icon('share')}</button><button class="ic" type="button" data-do="fav" data-id="${b.id}" aria-pressed="${isFav(b.id)}" aria-label="收藏">${icon('ribbon')}</button></div>
     <div class="pages">${[p1, p2, p3].map((h, i) => `<article class="page" aria-label="${PAGES[i]}" tabindex="-1">${h}</article>`).join('')}</div>
     <nav class="rtabs" aria-label="三頁重點">${PAGES.map((n, i) => `<button type="button" data-do="page" data-p="${i}" aria-current="${i === +(pg || 1) - 1}">${n}</button>`).join('')}</nav>
   </section>`;
@@ -652,15 +708,15 @@ function startReader({ b: id, c: pg }) {
 function toPage(i) {
   if (!R) return;
   const me = R;
-  const jump = (behavior) => me.pages.scrollTo({ left: i * me.pages.clientWidth, behavior });
+  const slide = (behavior) => me.pages.scrollTo({ left: i * me.pages.clientWidth, behavior });
   me.want = i;
   me.kids[i].inert = false;
   if (i !== me.p) me.kids[i].scrollTop = 0;
-  jump(reduce.matches ? 'instant' : 'smooth');
+  slide('smooth');
   // 有些情況瀏覽器不播捲動動畫，時間到了還沒翻過去，就直接翻
   setTimeout(() => {
     if (R !== me || me.want !== i || me.p === i) return;
-    jump('instant');
+    slide('instant');
     me.sync();
   }, 650);
 }
@@ -861,8 +917,8 @@ function merge(a, b) {
 }
 
 /* ---------- 換頁 ---------- */
-const VIEWS = { '': viewToday, shelf: viewShelf, s: viewSituation, flip: viewFlip, review: viewReview, me: viewMe, b: viewReader };
-const TABS = [['', '今天', 'today'], ['shelf', '書庫', 'shelf'], ['review', '複習', 'review'], ['me', '我的', 'me']];
+const VIEWS = { '': viewHome, shelf: viewShelf, s: viewSituation, flip: viewFlip, review: viewReview, me: viewMe, b: viewReader };
+const TABS = [['', '首頁', 'home'], ['shelf', '書庫', 'shelf'], ['review', '複習', 'review'], ['me', '我的', 'me']];
 const route = () => {
   let h = location.hash.replace(/^#\/?/, '');
   try {
@@ -885,6 +941,8 @@ function render() {
   }
   R?.ro?.disconnect();
   R = null;
+  reel?.stop();
+  reel = null;
   const r = route();
   cur = keyOf(r);
   document.body.classList.toggle('reading', r.a === 'b' && BY.has(r.b));
@@ -895,9 +953,10 @@ function render() {
   const h1 = $('h1', view)?.textContent;
   document.title = b ? `${b.t}｜口袋圖書館` : r.a && h1 ? `${h1}｜口袋圖書館` : '口袋圖書館';
   if (b) startReader(r);
+  else startHome();
   tint(b);
   $$('[data-row]').forEach((el) => {
-    el.scrollLeft = rowAt[el.dataset.row] || 0;
+    if (rowAt[el.dataset.row]) el.scrollLeft = rowAt[el.dataset.row]; // 沒滑過的不用設，設了會害整頁提早排版
     el.addEventListener('scroll', () => (rowAt[el.dataset.row] = el.scrollLeft), { passive: true });
   });
   if (r.a === 'flip') {
@@ -916,7 +975,7 @@ function drawTabs(r) {
 }
 function tint(b) {
   const css = getComputedStyle(document.documentElement);
-  $('meta[name=theme-color]').content = (b ? css.getPropertyValue(`--c${b.c}`) : css.getPropertyValue('--bg')).trim();
+  $('meta[name=theme-color]').content = b ? look(b).g : css.getPropertyValue('--bg').trim();
 }
 addEventListener('scroll', () => {
   if (cur !== null && !document.body.classList.contains('reading')) scrollAt[cur] = scrollY;
@@ -926,18 +985,20 @@ function go() {
   const k = keyOf(route());
   if (trail.at(-2) === k) trail.pop();
   else if (trail.at(-1) !== k) trail.push(k);
-  const from = opener?.isConnected && k.startsWith('b/') ? opener : null;
+  // 打開時封面變成書裡的橫幅；回首頁時，橫幅變回架上的封面
+  const back = !k && R?.p === 0 && R.id === stop.id && R.kids[0].scrollTop < 60 && $('.band');
+  const from = opener?.isConnected && k.startsWith('b/') ? opener : back || null;
   opener = null;
-  if (from && document.startViewTransition && !reduce.matches) {
+  if (from && document.startViewTransition) {
     from.style.viewTransitionName = 'book';
-    let band;
+    let to;
     const vt = document.startViewTransition(() => {
       from.style.viewTransitionName = '';
       render();
-      band = R?.p === 0 && $('.band');
-      if (band) band.style.viewTransitionName = 'book';
+      to = R ? R.p === 0 && $('.band') : reel?.front();
+      if (to) to.style.viewTransitionName = 'book';
     });
-    vt.finished.finally(() => band && (band.style.viewTransitionName = ''));
+    vt.finished.finally(() => to && (to.style.viewTransitionName = ''));
   } else render();
   view.focus({ preventScroll: true });
 }
@@ -985,8 +1046,14 @@ const DO = {
     else location.replace(route().a === 'me' ? '#/me' : route().a === 's' ? '#/' : '#/shelf');
   },
   reroll() {
-    dayBook(true);
-    render();
+    const b = dayBook(true);
+    reel.spin(b.id);
+  },
+  step: (el) => reel.go(+el.dataset.v),
+  home() {
+    scrollAt[''] = 0;
+    if (trail.at(-2) === '') history.back();
+    else location.hash = '#/';
   },
   theme(el) {
     Object.assign(F, { theme: el.dataset.c, side: '', st: '', q: '' });
@@ -1050,7 +1117,7 @@ const DO = {
     save();
     el.setAttribute('aria-pressed', k < 0);
     el.textContent = k < 0 ? '在試了' : '我要試';
-    toast(k < 0 ? '放進「今天」的「正在試的事」了' : '拿掉了');
+    toast(k < 0 ? '放進首頁的「正在試的事」了' : '拿掉了');
   },
   done(el) {
     const x = S.todo[+el.dataset.k];
@@ -1076,12 +1143,11 @@ const DO = {
     navigator.storage?.persist?.().catch(() => {});
     $('#pocket').outerHTML = pocket(b, true);
     $('#pocket').focus({ preventScroll: true });
-    const slow = !reduce.matches;
-    $('#pocket .pad').scrollIntoView({ block: 'center', behavior: slow ? 'smooth' : 'instant' });
-    setTimeout(() => navigator.vibrate?.(30), slow ? 420 : 0);
+    $('#pocket .pad').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setTimeout(() => navigator.vibrate?.(30), 420);
     const tell = () => S.stamp[id]?.includes(t) && toast('蓋好章了', '復原', () => unstamp(id, card));
     const got = reached().filter((m) => !had.has(m.k));
-    if (got.length) setTimeout(() => cheer(got, tell), slow ? 1700 : 300);
+    if (got.length) setTimeout(() => cheer(got, tell), 1700);
     else tell();
   },
   unstamp(el) {
@@ -1269,7 +1335,7 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('a[href^="#"]');
   if (!a) return;
   hit = a.dataset.hit || '';
-  if (a.dataset.book !== undefined && !hit) opener = $('.mini', a) || (a.matches('.spine, .cover') ? a : null);
+  if (a.dataset.book !== undefined && !hit) opener = $('.mini', a) || (a.id === 'open' ? reel?.front() : a.matches('.spine') ? a : null);
   if (a.dataset.tab !== undefined) {
     if (a.dataset.tab === 'shelf') Object.assign(F, { theme: '' });
     if (a.getAttribute('href') === (location.hash || '#/')) { // 已經在這一頁，就回到最上面
@@ -1333,7 +1399,6 @@ function worker() {
       if (document.hidden || Date.now() - last < 36e5) return;
       last = Date.now();
       reg.update().catch(() => {});
-      if (cur === '') render(); // 隔天打開時換成新的一本
     });
   }).catch(() => {});
 }
